@@ -1,0 +1,31 @@
+{
+  "icon": "ratrep:textures/gui/reputation/evil.png",
+  "bar": "ratrep:textures/gui/reputation/bars/evil.png",
+  "frame": "ratrep:textures/gui/reputation/frames/evil.png",
+  "colors": {
+    "pale": "#9E9E9E",
+    "deep": "#212121",
+    "negative_pale": "#424242",
+    "negative_deep": "#000000",
+    "border": "#616161"
+  },
+  "sounds": {
+    "milestone": "ratrep:reputation.evil.milestone",
+    "max": "ratrep:reputation.evil.max",
+    "min": "ratrep:reputation.evil.min"
+  },
+  "markers": {
+    "250": {
+      "overlay": "ratrep:textures/gui/reputation/fx/evil_250.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    },
+    "500": {
+      "overlay": "ratrep:textures/gui/reputation/fx/evil_500.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    }
+  }
+}

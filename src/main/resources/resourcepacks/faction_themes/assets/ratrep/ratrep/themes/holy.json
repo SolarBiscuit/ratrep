@@ -1,0 +1,31 @@
+{
+  "icon": "ratrep:textures/gui/reputation/holy.png",
+  "bar": "ratrep:textures/gui/reputation/bars/holy.png",
+  "frame": "ratrep:textures/gui/reputation/frames/holy.png",
+  "colors": {
+    "pale": "#FFF3C4",
+    "deep": "#D4AF37",
+    "negative_pale": "#8A7A40",
+    "negative_deep": "#5C4A12",
+    "border": "#E8D48A"
+  },
+  "sounds": {
+    "milestone": "ratrep:reputation.holy.milestone",
+    "max": "ratrep:reputation.holy.max",
+    "min": "ratrep:reputation.holy.min"
+  },
+  "markers": {
+    "250": {
+      "overlay": "ratrep:textures/gui/reputation/fx/holy_250.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    },
+    "500": {
+      "overlay": "ratrep:textures/gui/reputation/fx/holy_500.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    }
+  }
+}

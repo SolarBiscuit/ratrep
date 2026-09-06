@@ -1,0 +1,194 @@
+{
+  "reputation.virtue.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.experience_orb.pickup"
+      }
+    ]
+  },
+  "reputation.virtue.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.note_block.chime"
+      }
+    ]
+  },
+  "reputation.virtue.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.glass.break"
+      }
+    ]
+  },
+  "reputation.neutral.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:ui.button.click"
+      }
+    ]
+  },
+  "reputation.neutral.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.player.levelup"
+      }
+    ]
+  },
+  "reputation.neutral.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.item.break"
+      }
+    ]
+  },
+  "reputation.evil.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.wither.hurt"
+      }
+    ]
+  },
+  "reputation.evil.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.wither.spawn"
+      }
+    ]
+  },
+  "reputation.evil.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.wither.death"
+      }
+    ]
+  },
+  "reputation.holy.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.amethyst_block.chime"
+      }
+    ]
+  },
+  "reputation.holy.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.beacon.activate"
+      }
+    ]
+  },
+  "reputation.holy.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.beacon.deactivate"
+      }
+    ]
+  },
+  "reputation.demonic.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.blaze.hurt"
+      }
+    ]
+  },
+  "reputation.demonic.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.blaze.death"
+      }
+    ]
+  },
+  "reputation.demonic.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.ghast.hurt"
+      }
+    ]
+  },
+  "reputation.ender.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.enderman.ambient"
+      }
+    ]
+  },
+  "reputation.ender.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.enderman.stare"
+      }
+    ]
+  },
+  "reputation.ender.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.enderman.scream"
+      }
+    ]
+  },
+  "reputation.nature.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.grass.place"
+      }
+    ]
+  },
+  "reputation.nature.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.chorus_flower.grow"
+      }
+    ]
+  },
+  "reputation.nature.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.grass.break"
+      }
+    ]
+  },
+  "reputation.magic.milestone": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.enchantment_table.use"
+      }
+    ]
+  },
+  "reputation.magic.max": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.end_portal.spawn"
+      }
+    ]
+  },
+  "reputation.magic.min": {
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.illusioner.cast_spell"
+      }
+    ]
+  }
+}

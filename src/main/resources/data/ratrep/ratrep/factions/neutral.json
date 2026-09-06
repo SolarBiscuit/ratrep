@@ -1,0 +1,71 @@
+{
+  "display_name": {
+    "translate": "faction.ratrep.neutral"
+  },
+  "enabled": true,
+  "min": -500,
+  "max": 500,
+  "enemies": [],
+  "hunts_player": true,
+  "on_killed": [],
+  "kill_enemy_bonus": 2,
+  "trade": {
+    "refuse_at": -500,
+    "discounts": [
+      {
+        "min": 100,
+        "percent": 10
+      },
+      {
+        "min": 250,
+        "percent": 20
+      },
+      {
+        "min": 350,
+        "percent": 30
+      },
+      {
+        "min": 500,
+        "percent": 40
+      }
+    ]
+  },
+  "benefits": [
+    {
+      "threshold": 100,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_10"
+      }
+    },
+    {
+      "threshold": 250,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_20"
+      }
+    },
+    {
+      "threshold": 350,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_30"
+      }
+    },
+    {
+      "threshold": 500,
+      "type": "max_ally",
+      "label": {
+        "translate": "ratrep.benefit.max_ally"
+      }
+    },
+    {
+      "threshold": -500,
+      "type": "mortal_enemy",
+      "label": {
+        "translate": "ratrep.benefit.mortal_enemy"
+      }
+    }
+  ],
+  "theme": "ratrep:neutral"
+}

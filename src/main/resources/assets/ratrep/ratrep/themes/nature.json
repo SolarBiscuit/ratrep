@@ -1,0 +1,31 @@
+{
+  "icon": "ratrep:textures/gui/reputation/nature.png",
+  "bar": "ratrep:textures/gui/reputation/bars/nature.png",
+  "frame": "ratrep:textures/gui/reputation/frames/nature.png",
+  "colors": {
+    "pale": "#C8F0C0",
+    "deep": "#2E7D32",
+    "negative_pale": "#4E6B48",
+    "negative_deep": "#1B3D1C",
+    "border": "#81C784"
+  },
+  "sounds": {
+    "milestone": "ratrep:reputation.nature.milestone",
+    "max": "ratrep:reputation.nature.max",
+    "min": "ratrep:reputation.nature.min"
+  },
+  "markers": {
+    "250": {
+      "overlay": "ratrep:textures/gui/reputation/fx/nature_250.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    },
+    "500": {
+      "overlay": "ratrep:textures/gui/reputation/fx/nature_500.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    }
+  }
+}
