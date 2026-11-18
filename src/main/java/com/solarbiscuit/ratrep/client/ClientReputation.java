@@ -10,7 +10,7 @@ public final class ClientReputation {
     private static final Map<ResourceLocation, Integer> SCORES = new HashMap<>();
     private static ResourceLocation tradeFaction;
     private static int tradeReputation;
-    private static int tradeDiscount;
+    private static float tradeDiscount;
 
     private ClientReputation() {}
 
@@ -31,7 +31,7 @@ public final class ClientReputation {
         return Map.copyOf(SCORES);
     }
 
-    public static void setTradeOverlay(ResourceLocation faction, int reputation, int discountPercent) {
+    public static void setTradeOverlay(ResourceLocation faction, int reputation, float discountPercent) {
         tradeFaction = faction;
         tradeReputation = reputation;
         tradeDiscount = discountPercent;
@@ -55,7 +55,7 @@ public final class ClientReputation {
         return tradeReputation;
     }
 
-    public static int tradeDiscount() {
+    public static float tradeDiscount() {
         return tradeDiscount;
     }
 }

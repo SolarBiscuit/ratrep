@@ -15,17 +15,21 @@ import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 public record SyncFactionsPacket(
         Map<ResourceLocation, Faction> factions,
         Map<ResourceLocation, ResourceLocation> entityFactions,
-        Map<ResourceLocation, ResourceLocation> tagFactions
+        Map<ResourceLocation, ResourceLocation> tagFactions,
+        Set<ResourceLocation> removedEntities
 ) {
     public static SyncFactionsPacket create() {
-        return new SyncFactionsPacket(FactionRegistry.snapshot(), FactionLookup.entitySnapshot(), FactionLookup.tagSnapshot());
+        return new SyncFactionsPacket(FactionRegistry.snapshot(), FactionLookup.entitySnapshot(),
+                FactionLookup.tagSnapshot(), FactionLookup.blockedSnapshot());
     }
 
     public static void encode(SyncFactionsPacket packet, FriendlyByteBuf buf) {
@@ -41,6 +45,7 @@ public record SyncFactionsPacket(
             buf.writeResourceLocation(tag);
             buf.writeResourceLocation(faction);
         });
+        buf.writeCollection(packet.removedEntities, FriendlyByteBuf::writeResourceLocation);
     }
 
     public static SyncFactionsPacket decode(FriendlyByteBuf buf) {
@@ -60,7 +65,8 @@ public record SyncFactionsPacket(
         for (int i = 0; i < tagCount; i++) {
             tags.put(buf.readResourceLocation(), buf.readResourceLocation());
         }
-        return new SyncFactionsPacket(factions, entities, tags);
+        Set<ResourceLocation> removed = buf.readCollection(HashSet::new, FriendlyByteBuf::readResourceLocation);
+        return new SyncFactionsPacket(factions, entities, tags, removed);
     }
 
     public static void handle(SyncFactionsPacket packet, Supplier<NetworkEvent.Context> ctx) {
@@ -71,6 +77,6 @@ public record SyncFactionsPacket(
         FactionRegistry.replace(packet.factions);
         Map<TagKey<EntityType<?>>, ResourceLocation> tags = new HashMap<>();
         packet.tagFactions.forEach((id, faction) -> tags.put(TagKey.create(Registries.ENTITY_TYPE, id), faction));
-        FactionLookup.replace(packet.entityFactions, tags);
+        FactionLookup.replace(packet.entityFactions, tags, packet.removedEntities);
     }
 }

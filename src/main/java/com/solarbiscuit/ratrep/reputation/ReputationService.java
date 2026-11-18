@@ -6,6 +6,7 @@ import com.solarbiscuit.ratrep.event.ReputationBenefitEvent;
 import com.solarbiscuit.ratrep.event.ReputationChangedEvent;
 import com.solarbiscuit.ratrep.faction.Faction;
 import com.solarbiscuit.ratrep.faction.FactionRegistry;
+import com.solarbiscuit.ratrep.faction.Factions;
 import com.solarbiscuit.ratrep.network.ReputationPopupPacket;
 import com.solarbiscuit.ratrep.network.SyncReputationPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -19,6 +20,8 @@ import java.util.OptionalInt;
 
 public final class ReputationService {
     private static final Map<String, RegisterReputationBenefitTypeEvent.Handler> BENEFIT_HANDLERS = new HashMap<>();
+    private static final ThreadLocal<Boolean> APPLYING_OPPOSITE = ThreadLocal.withInitial(() -> false);
+    private static final int OPPOSITE_PENALTY = 10;
     private static boolean benefitTypesRegistered;
 
     private ReputationService() {}
@@ -82,6 +85,24 @@ public final class ReputationService {
             OptionalInt benefit = ReputationThresholds.newestBenefitThreshold(faction, oldValue, newValue);
             RatRep.NETWORK.sendTo(serverPlayer, new ReputationPopupPacket(
                     factionId, oldValue, newValue, benefit.orElse(0)));
+        }
+        applyOppositePenalty(player, factionId, faction, oldValue, newValue);
+    }
+
+    private static void applyOppositePenalty(Player player, ResourceLocation factionId, Faction faction,
+                                             int oldValue, int newValue) {
+        if (APPLYING_OPPOSITE.get() || faction == null || oldValue >= faction.max() || newValue < faction.max()) {
+            return;
+        }
+        ResourceLocation sister = Factions.opposite(factionId);
+        if (sister == null) {
+            return;
+        }
+        APPLYING_OPPOSITE.set(true);
+        try {
+            adjust(player, sister, -OPPOSITE_PENALTY);
+        } finally {
+            APPLYING_OPPOSITE.set(false);
         }
     }
 

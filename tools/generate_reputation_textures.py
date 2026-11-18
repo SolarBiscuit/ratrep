@@ -27,12 +27,12 @@ FACTIONS = {
         "accent": (212, 175, 55),
     },
     "neutral": {
-        "pale": (224, 224, 224),
-        "deep": (117, 117, 117),
-        "neg_pale": (97, 97, 97),
-        "neg_deep": (33, 33, 33),
-        "border": (189, 189, 189),
-        "accent": (158, 158, 158),
+        "pale": (245, 247, 248),
+        "deep": (176, 190, 197),
+        "neg_pale": (144, 164, 174),
+        "neg_deep": (84, 110, 122),
+        "border": (236, 239, 241),
+        "accent": (207, 216, 220),
     },
     "evil": {
         "pale": (158, 158, 158),
@@ -42,7 +42,7 @@ FACTIONS = {
         "border": (97, 97, 97),
         "accent": (80, 80, 80),
     },
-    "holy": {
+    "aether": {
         "pale": (255, 243, 196),
         "deep": (212, 175, 55),
         "neg_pale": (138, 122, 64),
@@ -50,7 +50,7 @@ FACTIONS = {
         "border": (232, 212, 138),
         "accent": (255, 236, 160),
     },
-    "demonic": {
+    "nether": {
         "pale": (255, 205, 210),
         "deep": (198, 40, 40),
         "neg_pale": (122, 32, 32),
@@ -219,13 +219,13 @@ def draw_symbol(c: Canvas, name: str, cx: int, cy: int, col: tuple[int, int, int
         c.hline(cx - 2, cy + 2, 5, hi)
         c.set(cx - 4, cy + 5, col)
         c.set(cx + 4, cy + 5, col)
-    elif name == "holy":
+    elif name == "aether":
         c.fill_rect(cx - 2, cy - 11, 5, 23, col)
         c.fill_rect(cx - 8, cy - 4, 17, 5, col)
         c.fill_rect(cx - 1, cy - 10, 3, 21, hi)
         c.fill_rect(cx - 7, cy - 3, 15, 3, hi)
         c.diamond(cx, cy - 11, 2, hi)
-    elif name == "demonic":
+    elif name == "nether":
         for dx, sign in ((-5, -1), (5, 1)):
             c.vline(cx + dx, cy - 10, 8, col)
             c.set(cx + dx + sign, cy - 11, col)
@@ -261,14 +261,24 @@ def draw_symbol(c: Canvas, name: str, cx: int, cy: int, col: tuple[int, int, int
             c.set(cx + dx // 2, cy + dy // 2, col)
 
 
-def make_icon(name: str, pal: dict) -> Canvas:
-    c = Canvas(32, 32, (*pal["deep"], 255))
-    c.rect(0, 0, 32, 32, pal["border"])
-    c.rect(1, 1, 30, 30, shade(pal["pale"], 0.92))
-    c.fill_rect(2, 2, 28, 1, pal["pale"])
-    c.fill_rect(2, 29, 28, 1, shade(pal["deep"], 0.55))
-    draw_symbol(c, name, 16, 16, pal["accent"], pal["pale"])
-    return c
+def make_icon(name: str, pal: dict):
+    # 64x64 badge from faction_icons.py (needs Pillow); returns a PIL image.
+    import faction_icons
+    return faction_icons.render_icon(name)
+
+
+def glyph_canvas(name: str, pal: dict, size: int = 32) -> Canvas:
+    """Glyph for the marker FX. Uses the faction_icons.py art when Pillow is available,
+    otherwise falls back to the 32px pixel-art symbol."""
+    try:
+        import faction_icons
+    except ImportError:
+        glyph = Canvas(32, 32)
+        draw_symbol(glyph, name, 16, 16, pal["accent"], pal["pale"])
+        return glyph
+    glyph = Canvas(size, size)
+    glyph.px = list(faction_icons.render_glyph(name, size).tobytes())
+    return glyph
 
 
 def make_bar(pal: dict) -> Canvas:
@@ -356,20 +366,23 @@ def make_fx_frame(name: str, pal: dict, frame: int, intense: bool) -> Canvas:
         c.blend(sx, sy + 1, pal["accent"], 140)
         if intense:
             c.blend(sx - 1, sy, (255, 255, 255), 100)
-    # center glyph, scaled-ish by drawing at 32,32 on 64 canvas
-    glyph = Canvas(32, 32)
-    draw_symbol(glyph, name, 16, 16, pal["accent"], pal["pale"])
+    # center glyph, rendered at the scaled size and centered on the 64 canvas
     scale = 1.0 + t * (0.35 if intense else 0.2)
+    size = int(round(32 * scale))
+    glyph = glyph_canvas(name, pal, size)
     ga = int(230 * (0.75 + 0.25 * math.sin(t * math.pi)))
-    for y in range(32):
-        for x in range(32):
-            i = (y * 32 + x) * 4
+    off = 32 - size // 2
+    for y in range(glyph.h):
+        for x in range(glyph.w):
+            i = (y * glyph.w + x) * 4
             if glyph.px[i + 3] < 16:
                 continue
             rgb = (glyph.px[i], glyph.px[i + 1], glyph.px[i + 2])
-            dx = (x - 16) * scale
-            dy = (y - 16) * scale
-            c.blend(int(round(32 + dx)), int(round(32 + dy)), rgb, ga)
+            if glyph.w == size:
+                tx, ty = off + x, off + y
+            else:  # 32px pixel-art fallback: spread pixels to the scaled size
+                tx, ty = int(round(32 + (x - 16) * scale)), int(round(32 + (y - 16) * scale))
+            c.blend(tx, ty, rgb, ga * glyph.px[i + 3] // 255)
     return c
 
 
@@ -398,7 +411,8 @@ def copy_tree(src: Path, dst: Path) -> None:
 def assemble_pack() -> None:
     # textures into jar
     for name, pal in FACTIONS.items():
-        make_icon(name, pal).save(JAR_TEX / f"{name}.png")
+        make_icon(name, pal).save(JAR_TEX / f"{name}.png", optimize=True)
+        (JAR_TEX / f"{name}.png.mcmeta").write_text('{\n  "texture": {\n    "blur": true\n  }\n}\n', encoding="utf-8")
         make_bar(pal).save(JAR_TEX / "bars" / f"{name}.png")
         make_frame(pal).save(JAR_TEX / "frames" / f"{name}.png")
         make_fx_strip(name, pal, False).save(JAR_TEX / "fx" / f"{name}_250.png")

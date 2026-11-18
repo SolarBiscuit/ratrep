@@ -28,11 +28,11 @@ public final class FactionRelations {
         return faction != null && ReputationThresholds.isMortalEnemy(faction, ReputationService.get(player, factionId));
     }
 
-    public static boolean cannotAttackPlayer(Factioned mob, LivingEntity target) {
+    public static boolean cannotAttackPlayer(com.solarbiscuit.ratlib.faction.Factioned mob, LivingEntity target) {
         return target instanceof Player player && isMaxAlly(player, mob.getFactionId());
     }
 
-    public static boolean shouldHuntPlayer(Factioned mob, Player player) {
+    public static boolean shouldHuntPlayer(com.solarbiscuit.ratlib.faction.Factioned mob, Player player) {
         Faction faction = FactionRegistry.get(mob.getFactionId());
         if (faction == null || !faction.huntsPlayer()) {
             return false;
@@ -43,7 +43,7 @@ public final class FactionRelations {
         return isMortalEnemy(player, mob.getFactionId());
     }
 
-    public static boolean mayTargetPlayer(Factioned mob, Player player) {
+    public static boolean mayTargetPlayer(com.solarbiscuit.ratlib.faction.Factioned mob, Player player) {
         return !cannotAttackPlayer(mob, player);
     }
 

@@ -71,7 +71,7 @@
       }
     ]
   },
-  "reputation.holy.milestone": {
+  "reputation.aether.milestone": {
     "sounds": [
       {
         "type": "event",
@@ -79,7 +79,7 @@
       }
     ]
   },
-  "reputation.holy.max": {
+  "reputation.aether.max": {
     "sounds": [
       {
         "type": "event",
@@ -87,7 +87,7 @@
       }
     ]
   },
-  "reputation.holy.min": {
+  "reputation.aether.min": {
     "sounds": [
       {
         "type": "event",
@@ -95,7 +95,7 @@
       }
     ]
   },
-  "reputation.demonic.milestone": {
+  "reputation.nether.milestone": {
     "sounds": [
       {
         "type": "event",
@@ -103,7 +103,7 @@
       }
     ]
   },
-  "reputation.demonic.max": {
+  "reputation.nether.max": {
     "sounds": [
       {
         "type": "event",
@@ -111,7 +111,7 @@
       }
     ]
   },
-  "reputation.demonic.min": {
+  "reputation.nether.min": {
     "sounds": [
       {
         "type": "event",

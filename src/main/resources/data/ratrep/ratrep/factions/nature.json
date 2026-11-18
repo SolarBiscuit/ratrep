@@ -3,67 +3,53 @@
     "translate": "faction.ratrep.nature"
   },
   "enabled": true,
-  "min": -500,
-  "max": 500,
+  "min": -1000,
+  "max": 1000,
   "enemies": [
     "ratrep:evil",
-    "ratrep:demonic"
+    "ratrep:nether"
   ],
   "hunts_player": true,
   "on_killed": [],
   "kill_enemy_bonus": 2,
   "trade": {
-    "refuse_at": -500,
-    "discounts": [
-      {
-        "min": 100,
-        "percent": 10
-      },
-      {
-        "min": 250,
-        "percent": 20
-      },
-      {
-        "min": 350,
-        "percent": 30
-      },
-      {
-        "min": 500,
-        "percent": 40
-      }
-    ]
+    "refuse_at": -1000,
+    "linear_discount": {
+      "max_percent": 50,
+      "step": 25
+    }
   },
   "benefits": [
-    {
-      "threshold": 100,
-      "type": "trade_discount",
-      "label": {
-        "translate": "ratrep.benefit.discount_10"
-      }
-    },
     {
       "threshold": 250,
       "type": "trade_discount",
       "label": {
-        "translate": "ratrep.benefit.discount_20"
-      }
-    },
-    {
-      "threshold": 350,
-      "type": "trade_discount",
-      "label": {
-        "translate": "ratrep.benefit.discount_30"
+        "translate": "ratrep.benefit.discount_12_5"
       }
     },
     {
       "threshold": 500,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_25"
+      }
+    },
+    {
+      "threshold": 750,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_37_5"
+      }
+    },
+    {
+      "threshold": 1000,
       "type": "max_ally",
       "label": {
         "translate": "ratrep.benefit.max_ally"
       }
     },
     {
-      "threshold": -500,
+      "threshold": -1000,
       "type": "mortal_enemy",
       "label": {
         "translate": "ratrep.benefit.mortal_enemy"

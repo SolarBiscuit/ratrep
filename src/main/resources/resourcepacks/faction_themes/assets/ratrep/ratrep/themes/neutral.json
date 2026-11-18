@@ -3,11 +3,12 @@
   "bar": "ratrep:textures/gui/reputation/bars/neutral.png",
   "frame": "ratrep:textures/gui/reputation/frames/neutral.png",
   "colors": {
-    "pale": "#E0E0E0",
-    "deep": "#757575",
-    "negative_pale": "#616161",
-    "negative_deep": "#212121",
-    "border": "#BDBDBD"
+    "pale": "#F5F7F8",
+    "deep": "#B0BEC5",
+    "negative_pale": "#90A4AE",
+    "negative_deep": "#546E7A",
+    "border": "#ECEFF1",
+    "name": "#CFD8DC"
   },
   "sounds": {
     "milestone": "ratrep:reputation.neutral.milestone",

@@ -11,15 +11,17 @@ import java.util.Locale;
 import java.util.Map;
 
 public class PlayerReputation {
-    public static final int DEFAULT_MIN = -500;
-    public static final int DEFAULT_MAX = 500;
+    public static final int DEFAULT_MIN = -1000;
+    public static final int DEFAULT_MAX = 1000;
 
     private static final Map<String, ResourceLocation> LEGACY_KEYS = Map.of(
             "VIRTUE", Factions.VIRTUE,
             "NEUTRAL", Factions.NEUTRAL,
             "EVIL", Factions.EVIL,
-            "HOLY", Factions.HOLY,
-            "DEMONIC", Factions.DEMONIC,
+            "HOLY", Factions.AETHER,
+            "AETHER", Factions.AETHER,
+            "DEMONIC", Factions.NETHER,
+            "NETHER", Factions.NETHER,
             "ENDER", Factions.ENDER,
             "NATURE", Factions.NATURE,
             "MAGIC", Factions.MAGIC
@@ -75,6 +77,6 @@ public class PlayerReputation {
         if (legacy != null) {
             return legacy;
         }
-        return ResourceLocation.tryParse(key);
+        return Factions.canonicalize(ResourceLocation.tryParse(key));
     }
 }

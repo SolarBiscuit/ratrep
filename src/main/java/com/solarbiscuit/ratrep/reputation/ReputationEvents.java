@@ -4,7 +4,7 @@ import com.solarbiscuit.ratrep.RatRep;
 import com.solarbiscuit.ratrep.event.ReputationKillEvent;
 import com.solarbiscuit.ratrep.faction.Faction;
 import com.solarbiscuit.ratrep.faction.FactionLookup;
-import com.solarbiscuit.ratrep.faction.Factioned;
+import com.solarbiscuit.ratlib.faction.Factioned;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;

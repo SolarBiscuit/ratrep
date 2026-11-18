@@ -3,6 +3,7 @@ package com.solarbiscuit.ratrep.command;
 import com.solarbiscuit.ratrep.RatRep;
 import com.solarbiscuit.ratrep.faction.Faction;
 import com.solarbiscuit.ratrep.faction.FactionRegistry;
+import com.solarbiscuit.ratrep.faction.Factions;
 import com.solarbiscuit.ratrep.network.TogglePopupsPacket;
 import com.solarbiscuit.ratrep.reputation.ReputationService;
 import com.solarbiscuit.ratrep.reputation.ReputationThresholds;
@@ -25,6 +26,8 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collection;
+
 @Mod.EventBusSubscriber(modid = RatRep.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RatRepCommands {
     private static final DynamicCommandExceptionType UNKNOWN_FACTION =
@@ -42,6 +45,7 @@ public final class RatRepCommands {
         dispatcher.register(reputationTree("ratrep"));
     }
 
+    // /ratrep <targets> [add|subtract|set <faction> <amount> | reset]
     private static LiteralArgumentBuilder<CommandSourceStack> reputationTree(String root) {
         return Commands.literal(root)
                 .then(Commands.literal("help").executes(RatRepCommands::help))
@@ -50,31 +54,22 @@ public final class RatRepCommands {
                         .then(Commands.literal("on").executes(ctx -> popups(ctx, TogglePopupsPacket.ON)))
                         .then(Commands.literal("off").executes(ctx -> popups(ctx, TogglePopupsPacket.OFF)))
                         .then(Commands.literal("toggle").executes(ctx -> popups(ctx, TogglePopupsPacket.TOGGLE))))
-                .then(Commands.literal("reputation")
-                        .then(Commands.argument("player", EntityArgument.player())
-                                .executes(RatRepCommands::showReputation))
-                        .then(Commands.literal("add")
-                                .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("faction", ResourceLocationArgument.id()).suggests(FACTIONS)
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer())
-                                                .then(Commands.argument("player", EntityArgument.player())
-                                                        .executes(ctx -> mutate(ctx, Mutate.ADD))))))
-                        .then(Commands.literal("subtract")
-                                .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("faction", ResourceLocationArgument.id()).suggests(FACTIONS)
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer())
-                                                .then(Commands.argument("player", EntityArgument.player())
-                                                        .executes(ctx -> mutate(ctx, Mutate.SUBTRACT))))))
-                        .then(Commands.literal("set")
-                                .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("faction", ResourceLocationArgument.id()).suggests(FACTIONS)
-                                        .then(Commands.argument("amount", IntegerArgumentType.integer())
-                                                .then(Commands.argument("player", EntityArgument.player())
-                                                        .executes(ctx -> mutate(ctx, Mutate.SET))))))
+                .then(Commands.argument("targets", EntityArgument.players())
+                        .executes(RatRepCommands::showReputation)
+                        .then(mutation("add", Mutate.ADD))
+                        .then(mutation("subtract", Mutate.SUBTRACT))
+                        .then(mutation("set", Mutate.SET))
                         .then(Commands.literal("reset")
                                 .requires(source -> source.hasPermission(2))
-                                .then(Commands.argument("player", EntityArgument.player())
-                                        .executes(RatRepCommands::resetAll))));
+                                .executes(RatRepCommands::reset)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> mutation(String name, Mutate mode) {
+        return Commands.literal(name)
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.argument("faction", ResourceLocationArgument.id()).suggests(FACTIONS)
+                        .then(Commands.argument("amount", IntegerArgumentType.integer())
+                                .executes(ctx -> mutate(ctx, mode))));
     }
 
     private static int help(CommandContext<CommandSourceStack> ctx) {
@@ -90,51 +85,66 @@ public final class RatRepCommands {
     }
 
     private static int showReputation(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+        Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
         CommandSourceStack source = ctx.getSource();
-        if (source.getEntity() instanceof ServerPlayer viewer) {
-            ReputationScoreboards.show(viewer, target);
+        if (targets.size() == 1 && source.getEntity() instanceof ServerPlayer viewer) {
+            ReputationScoreboards.show(viewer, targets.iterator().next());
             return 1;
         }
-        Component summary = ReputationScoreboards.summary(target);
-        source.sendSuccess(() -> Component.translatable("command.ratrep.reputation.header", target.getName())
-                .append(Component.literal("\n")).append(summary), false);
-        return 1;
+        for (ServerPlayer target : targets) {
+            Component summary = ReputationScoreboards.summary(target);
+            source.sendSuccess(() -> Component.translatable("command.ratrep.reputation.header", target.getName())
+                    .append(Component.literal("\n")).append(summary), false);
+        }
+        return targets.size();
     }
 
-    private static int resetAll(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-        ReputationService.resetAll(target);
-        ctx.getSource().sendSuccess(() -> Component.translatable("command.ratrep.reputation.reset", target.getName()), true);
-        return 1;
+    private static int reset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
+        for (ServerPlayer target : targets) {
+            ReputationService.resetAll(target);
+        }
+        int count = targets.size();
+        if (count == 1) {
+            ServerPlayer target = targets.iterator().next();
+            ctx.getSource().sendSuccess(
+                    () -> Component.translatable("command.ratrep.reputation.reset", target.getName()), true);
+        } else {
+            ctx.getSource().sendSuccess(
+                    () -> Component.translatable("command.ratrep.reputation.reset_all", count), true);
+        }
+        return count;
     }
 
     private static int mutate(CommandContext<CommandSourceStack> ctx, Mutate mode) throws CommandSyntaxException {
         ResourceLocation factionId = parseFaction(ResourceLocationArgument.getId(ctx, "faction"));
         int amount = IntegerArgumentType.getInteger(ctx, "amount");
-        ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
-        int result = switch (mode) {
-            case ADD -> ReputationService.adjust(target, factionId, amount);
-            case SUBTRACT -> ReputationService.adjust(target, factionId, -amount);
-            case SET -> ReputationService.set(target, factionId, amount);
-        };
-        ctx.getSource().sendSuccess(() -> Component.translatable("command.ratrep.reputation.set",
-                target.getName(), ReputationThresholds.factionName(factionId), result), true);
-        return 1;
+        Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
+        for (ServerPlayer target : targets) {
+            int result = switch (mode) {
+                case ADD -> ReputationService.adjust(target, factionId, amount);
+                case SUBTRACT -> ReputationService.adjust(target, factionId, -amount);
+                case SET -> ReputationService.set(target, factionId, amount);
+            };
+            ctx.getSource().sendSuccess(() -> Component.translatable("command.ratrep.reputation.set",
+                    target.getName(), ReputationThresholds.factionName(factionId), result), true);
+        }
+        return targets.size();
     }
 
     private static ResourceLocation parseFaction(ResourceLocation id) throws CommandSyntaxException {
-        Faction faction = FactionRegistry.get(id);
+        ResourceLocation canonical = Factions.canonicalize(id);
+        Faction faction = FactionRegistry.get(canonical);
+        if (faction == null && canonical.getNamespace().equals("minecraft")) {
+            faction = FactionRegistry.get(RatRep.id(canonical.getPath()));
+        }
         if (faction == null && id.getNamespace().equals("minecraft")) {
             faction = FactionRegistry.get(RatRep.id(id.getPath()));
-            if (faction != null) {
-                return faction.id();
-            }
         }
         if (faction == null) {
             throw UNKNOWN_FACTION.create(id.toString());
         }
-        return id;
+        return faction.id();
     }
 
     private enum Mutate {

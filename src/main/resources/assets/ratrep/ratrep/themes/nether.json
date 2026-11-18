@@ -1,0 +1,32 @@
+{
+  "icon": "ratrep:textures/gui/reputation/nether.png",
+  "bar": "ratrep:textures/gui/reputation/bars/nether.png",
+  "frame": "ratrep:textures/gui/reputation/frames/nether.png",
+  "colors": {
+    "pale": "#FFCDD2",
+    "deep": "#C62828",
+    "negative_pale": "#7A2020",
+    "negative_deep": "#3E0A0A",
+    "border": "#EF9A9A",
+    "name": "#EF5350"
+  },
+  "sounds": {
+    "milestone": "ratrep:reputation.nether.milestone",
+    "max": "ratrep:reputation.nether.max",
+    "min": "ratrep:reputation.nether.min"
+  },
+  "markers": {
+    "250": {
+      "overlay": "ratrep:textures/gui/reputation/fx/nether_250.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    },
+    "500": {
+      "overlay": "ratrep:textures/gui/reputation/fx/nether_500.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    }
+  }
+}

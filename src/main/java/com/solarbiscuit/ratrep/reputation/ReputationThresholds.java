@@ -4,6 +4,8 @@ import com.solarbiscuit.ratrep.faction.Faction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.OptionalInt;
 
 public final class ReputationThresholds {
@@ -11,17 +13,61 @@ public final class ReputationThresholds {
 
     private ReputationThresholds() {}
 
-    public static int discountPercent(Faction faction, int reputation) {
+    public static double discount(Faction faction, int reputation) {
         if (faction == null) {
-            return 0;
+            return 0.0;
         }
-        int best = 0;
+        double best = 0.0;
         for (Faction.TradeDiscount discount : faction.discounts()) {
             if (reputation >= discount.min()) {
                 best = Math.max(best, discount.percent());
             }
         }
+        if (faction.linearDiscount() != null) {
+            best = Math.max(best, faction.linearDiscount().percentAt(reputation, faction.max()));
+        }
         return best;
+    }
+
+    /** Whole-percent view of {@link #discount}; kept for callers built against 1.0.x. */
+    public static int discountPercent(Faction faction, int reputation) {
+        return (int) Math.floor(discount(faction, reputation));
+    }
+
+    /** "12.5", "25", "1.25" — no trailing zeros. */
+    public static String formatPercent(double percent) {
+        return BigDecimal.valueOf(percent).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /** One-line description of where the player stands, scaled to the faction's min/max. */
+    public static Component standing(Faction faction, int reputation) {
+        if (Math.abs(reputation) <= MILESTONE) {
+            return Component.translatable("screen.ratrep.reputation.standing_neutral");
+        }
+        boolean positive = reputation > 0;
+        int bound = positive
+                ? (faction == null ? PlayerReputation.DEFAULT_MAX : faction.max())
+                : -(faction == null ? PlayerReputation.DEFAULT_MIN : faction.min());
+        bound = Math.max(1, bound);
+        int abs = Math.abs(reputation);
+        String key = "screen.ratrep.reputation.standing.";
+        if (abs >= bound) {
+            Component name = faction == null ? Component.empty() : faction.displayName();
+            return Component.translatable(key + (positive ? "revered" : "menace"), name);
+        }
+        String tier;
+        if (abs < bound / 10) {
+            tier = positive ? "slightly_positive" : "slightly_negative";
+        } else if (abs < bound / 4) {
+            tier = positive ? "positive" : "negative";
+        } else if (abs < bound / 2) {
+            tier = positive ? "strong" : "poor";
+        } else if (abs < bound * 3 / 4) {
+            tier = positive ? "very_strong" : "very_poor";
+        } else {
+            tier = positive ? "excellent" : "terrible";
+        }
+        return Component.translatable(key + tier);
     }
 
     public static boolean refusesTrade(Faction faction, int reputation) {

@@ -19,7 +19,6 @@ public final class ReputationHudOverlay implements IGuiOverlay {
     private static final long TRAIT_EXTRA_MS = 3000L;
     private static final long CAP_HOLD_MS = 6000L;
     private static final long FADE_MS = 500L;
-    private static final int ALLY_MARKER = 250;
 
     private static ResourceLocation factionId;
     private static int fromValue;
@@ -75,7 +74,7 @@ public final class ReputationHudOverlay implements IGuiOverlay {
 
         if (landed && atCap) {
             drawMarkerOrCap(graphics, theme, theme.markerForCap(), x, y, barWidth, barHeight, elapsed, alpha);
-        } else if (landed && crossedMagnitude(ALLY_MARKER)) {
+        } else if (landed && crossedMagnitude(cap / 2)) {
             drawMarkerOrCap(graphics, theme, theme.markerForAlly(), x, y, barWidth, barHeight, elapsed, alpha);
         }
 
@@ -86,7 +85,7 @@ public final class ReputationHudOverlay implements IGuiOverlay {
         graphics.blit(theme.icon(), x - 22, y - 4, 0.0F, 0.0F, 16, 16, 16, 16);
         graphics.blit(theme.icon(), x + barWidth + 6, y - 4, 0.0F, 0.0F, 16, 16, 16, 16);
 
-        ReputationBarRenderer.draw(graphics, theme, x, y, barWidth, barHeight, Math.round(current),
+        ReputationBarRenderer.draw(graphics, theme, factionId, x, y, barWidth, barHeight, Math.round(current),
                 faction == null ? PlayerReputation.DEFAULT_MIN : faction.min(),
                 faction == null ? PlayerReputation.DEFAULT_MAX : faction.max(), a);
 
@@ -136,7 +135,7 @@ public final class ReputationHudOverlay implements IGuiOverlay {
                                         int x, int y, int barWidth, int barHeight, long elapsed, float alpha) {
         float pulse = 0.5F + 0.5F * Mth.sin((elapsed - ANIM_MS) / 180.0F);
         int pad = 6 + Math.round(pulse * 6);
-        int vignette = (int) (alpha * 80 * pulse) << 24 | (theme.deep() & 0xFFFFFF);
+        int vignette = (int) (alpha * 80 * pulse) << 24 | (FactionPalette.deep(factionId, theme) & 0xFFFFFF);
         graphics.fill(x - pad, y - pad, x + barWidth + pad, y + barHeight + pad, vignette);
         RenderSystem.enableBlend();
         float cx = x + barWidth / 2.0F;
@@ -182,7 +181,7 @@ public final class ReputationHudOverlay implements IGuiOverlay {
         if (Math.abs(toValue) >= cap) {
             return CAP_HOLD_MS - HOLD_MS;
         }
-        if (benefitThreshold != 0 || crossedMagnitude(ALLY_MARKER)) {
+        if (benefitThreshold != 0 || crossedMagnitude(cap / 2)) {
             return TRAIT_EXTRA_MS;
         }
         return 0L;

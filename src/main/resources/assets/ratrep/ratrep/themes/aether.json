@@ -1,0 +1,32 @@
+{
+  "icon": "ratrep:textures/gui/reputation/aether.png",
+  "bar": "ratrep:textures/gui/reputation/bars/aether.png",
+  "frame": "ratrep:textures/gui/reputation/frames/aether.png",
+  "colors": {
+    "pale": "#FFF3C4",
+    "deep": "#D4AF37",
+    "negative_pale": "#8A7A40",
+    "negative_deep": "#5C4A12",
+    "border": "#E8D48A",
+    "name": "#FFD54F"
+  },
+  "sounds": {
+    "milestone": "ratrep:reputation.aether.milestone",
+    "max": "ratrep:reputation.aether.max",
+    "min": "ratrep:reputation.aether.min"
+  },
+  "markers": {
+    "250": {
+      "overlay": "ratrep:textures/gui/reputation/fx/aether_250.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    },
+    "500": {
+      "overlay": "ratrep:textures/gui/reputation/fx/aether_500.png",
+      "frames": 8,
+      "frame_size": 64,
+      "frametime": 2
+    }
+  }
+}

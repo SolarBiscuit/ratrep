@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <rect x="38" y="38" width="324" height="324" rx="14" fill="none" stroke="#8E8579" stroke-width="14"/>
+  <g fill="#8E8579" font-family="'Arial Black','Arial Bold',Arial,Helvetica,sans-serif" font-weight="900" font-size="116" text-anchor="middle">
+    <text x="200" y="192">Rat</text>
+    <text x="200" y="300">Rep</text>
+  </g>
+</svg>

@@ -1,0 +1,61 @@
+{
+  "display_name": {
+    "translate": "faction.ratrep.aether"
+  },
+  "enabled": true,
+  "min": -1000,
+  "max": 1000,
+  "enemies": [
+    "ratrep:evil",
+    "ratrep:nether",
+    "ratrep:magic"
+  ],
+  "hunts_player": true,
+  "on_killed": [],
+  "kill_enemy_bonus": 2,
+  "trade": {
+    "refuse_at": -1000,
+    "linear_discount": {
+      "max_percent": 50,
+      "step": 25
+    }
+  },
+  "benefits": [
+    {
+      "threshold": 250,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_12_5"
+      }
+    },
+    {
+      "threshold": 500,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_25"
+      }
+    },
+    {
+      "threshold": 750,
+      "type": "trade_discount",
+      "label": {
+        "translate": "ratrep.benefit.discount_37_5"
+      }
+    },
+    {
+      "threshold": 1000,
+      "type": "max_ally",
+      "label": {
+        "translate": "ratrep.benefit.max_ally"
+      }
+    },
+    {
+      "threshold": -1000,
+      "type": "mortal_enemy",
+      "label": {
+        "translate": "ratrep.benefit.mortal_enemy"
+      }
+    }
+  ],
+  "theme": "ratrep:aether"
+}

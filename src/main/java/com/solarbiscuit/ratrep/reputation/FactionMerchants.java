@@ -59,7 +59,7 @@ public final class FactionMerchants {
             applyReputationPricing(player, factionId, villager.getOffers());
             if (player instanceof ServerPlayer serverPlayer) {
                 RatRep.NETWORK.sendTo(serverPlayer, new TradeReputationPacket(
-                        factionId, reputation, ReputationThresholds.discountPercent(faction, reputation)));
+                        factionId, reputation, (float) ReputationThresholds.discount(faction, reputation)));
             }
             villager.setTradingPlayer(player);
             villager.openTradingScreen(player, villager.getDisplayName(), 1);
@@ -70,7 +70,7 @@ public final class FactionMerchants {
 
     public static void applyReputationPricing(Player player, ResourceLocation factionId, MerchantOffers offers) {
         Faction faction = FactionRegistry.get(factionId);
-        int percent = ReputationThresholds.discountPercent(faction, ReputationService.get(player, factionId));
+        double percent = ReputationThresholds.discount(faction, ReputationService.get(player, factionId));
         for (MerchantOffer offer : offers) {
             ItemStack base = offer.getBaseCostA();
             int original = base.getCount();
@@ -78,7 +78,7 @@ public final class FactionMerchants {
                 offer.setSpecialPriceDiff(0);
                 continue;
             }
-            int discounted = Math.max(1, Math.round(original * (1.0F - percent / 100.0F)));
+            int discounted = (int) Math.max(1, Math.round(original * (1.0 - percent / 100.0)));
             discounted = Mth.clamp(discounted, 1, base.getMaxStackSize());
             offer.setSpecialPriceDiff(discounted - original);
         }

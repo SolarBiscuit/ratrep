@@ -1,0 +1,7 @@
+{
+  "faction": "ratrep:neutral",
+  "entities": [
+    "solarsmobs:archer",
+    "solarsmobs:bard"
+  ]
+}

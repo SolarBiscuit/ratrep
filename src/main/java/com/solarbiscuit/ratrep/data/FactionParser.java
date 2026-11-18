@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.solarbiscuit.ratrep.faction.Faction;
+import com.solarbiscuit.ratrep.reputation.PlayerReputation;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -20,8 +21,8 @@ public final class FactionParser {
                 ? Component.Serializer.fromJson(json.get("display_name"))
                 : Component.translatable("faction." + id.getNamespace() + "." + id.getPath());
         boolean enabled = GsonHelper.getAsBoolean(json, "enabled", true);
-        int min = GsonHelper.getAsInt(json, "min", -500);
-        int max = GsonHelper.getAsInt(json, "max", 500);
+        int min = GsonHelper.getAsInt(json, "min", PlayerReputation.DEFAULT_MIN);
+        int max = GsonHelper.getAsInt(json, "max", PlayerReputation.DEFAULT_MAX);
         List<ResourceLocation> enemies = readIds(json, "enemies");
         boolean hunts = GsonHelper.getAsBoolean(json, "hunts_player", true);
         List<Faction.KillAdjustment> onKilled = new ArrayList<>();
@@ -46,6 +47,13 @@ public final class FactionParser {
                         GsonHelper.getAsInt(row, "percent")));
             }
         }
+        Faction.LinearDiscount linear = null;
+        if (trade.has("linear_discount")) {
+            JsonObject row = GsonHelper.getAsJsonObject(trade, "linear_discount");
+            linear = new Faction.LinearDiscount(
+                    GsonHelper.getAsDouble(row, "max_percent"),
+                    GsonHelper.getAsInt(row, "step", 25));
+        }
         List<Faction.Benefit> benefits = new ArrayList<>();
         if (json.has("benefits")) {
             for (JsonElement element : json.getAsJsonArray("benefits")) {
@@ -63,7 +71,8 @@ public final class FactionParser {
                 ? new ResourceLocation(GsonHelper.getAsString(json, "theme"))
                 : id;
         return new Faction(id, name, enabled, min, max, List.copyOf(enemies), hunts,
-                List.copyOf(onKilled), enemyBonus, refuseAt, List.copyOf(discounts), List.copyOf(benefits), theme);
+                List.copyOf(onKilled), enemyBonus, refuseAt, List.copyOf(discounts), List.copyOf(benefits), theme,
+                linear);
     }
 
     public static void encode(FriendlyByteBuf buf, Faction faction) {
@@ -96,6 +105,11 @@ public final class FactionParser {
             buf.writeComponent(benefit.label());
         }
         buf.writeResourceLocation(faction.theme());
+        buf.writeBoolean(faction.linearDiscount() != null);
+        if (faction.linearDiscount() != null) {
+            buf.writeDouble(faction.linearDiscount().maxPercent());
+            buf.writeVarInt(faction.linearDiscount().step());
+        }
     }
 
     public static Faction decode(FriendlyByteBuf buf) {
@@ -124,8 +138,12 @@ public final class FactionParser {
             benefits.add(new Faction.Benefit(buf.readVarInt(), buf.readUtf(), buf.readComponent()));
         }
         ResourceLocation theme = buf.readResourceLocation();
+        Faction.LinearDiscount linear = buf.readBoolean()
+                ? new Faction.LinearDiscount(buf.readDouble(), buf.readVarInt())
+                : null;
         return new Faction(id, name, enabled, min, max, List.copyOf(enemies), hunts,
-                List.copyOf(onKilled), enemyBonus, refuseAt, List.copyOf(discounts), List.copyOf(benefits), theme);
+                List.copyOf(onKilled), enemyBonus, refuseAt, List.copyOf(discounts), List.copyOf(benefits), theme,
+                linear);
     }
 
     private static List<ResourceLocation> readIds(JsonObject json, String key) {

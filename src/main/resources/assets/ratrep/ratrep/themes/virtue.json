@@ -7,7 +7,8 @@
     "deep": "#F5F0DC",
     "negative_pale": "#B0A990",
     "negative_deep": "#6D6758",
-    "border": "#FFF8E1"
+    "border": "#FFF8E1",
+    "name": "#FFF1B8"
   },
   "sounds": {
     "milestone": "ratrep:reputation.virtue.milestone",

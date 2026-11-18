@@ -43,9 +43,10 @@ public final class FactionThemeManager extends SimpleJsonResourceReloadListener 
         int negativePale = parseColor(colors, "negative_pale", 0x616161);
         int negativeDeep = parseColor(colors, "negative_deep", 0x212121);
         int border = parseColor(colors, "border", 0xBDBDBD);
+        int name = parseColor(colors, "name", deep);
         JsonObject sounds = json.has("sounds") ? json.getAsJsonObject("sounds") : new JsonObject();
         JsonObject markers = json.has("markers") ? json.getAsJsonObject("markers") : new JsonObject();
-        return new FactionTheme(icon, bar, frame, pale, deep, negativePale, negativeDeep, border,
+        return new FactionTheme(icon, bar, frame, pale, deep, negativePale, negativeDeep, border, name,
                 optionalSound(sounds, "milestone"),
                 optionalSound(sounds, "max"),
                 optionalSound(sounds, "min"),

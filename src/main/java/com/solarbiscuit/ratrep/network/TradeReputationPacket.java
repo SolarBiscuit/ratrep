@@ -9,15 +9,15 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-public record TradeReputationPacket(ResourceLocation faction, int reputation, int discountPercent) {
+public record TradeReputationPacket(ResourceLocation faction, int reputation, float discountPercent) {
     public static void encode(TradeReputationPacket packet, FriendlyByteBuf buf) {
         buf.writeResourceLocation(packet.faction);
         buf.writeVarInt(packet.reputation);
-        buf.writeVarInt(packet.discountPercent);
+        buf.writeFloat(packet.discountPercent);
     }
 
     public static TradeReputationPacket decode(FriendlyByteBuf buf) {
-        return new TradeReputationPacket(buf.readResourceLocation(), buf.readVarInt(), buf.readVarInt());
+        return new TradeReputationPacket(buf.readResourceLocation(), buf.readVarInt(), buf.readFloat());
     }
 
     public static void handle(TradeReputationPacket packet, Supplier<NetworkEvent.Context> ctx) {

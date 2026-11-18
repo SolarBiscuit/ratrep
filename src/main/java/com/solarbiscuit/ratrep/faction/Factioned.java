@@ -1,7 +1,8 @@
 package com.solarbiscuit.ratrep.faction;
 
-import net.minecraft.resources.ResourceLocation;
-
-public interface Factioned {
-    ResourceLocation getFactionId();
+/**
+ * @deprecated Implement {@link com.solarbiscuit.ratlib.faction.Factioned} instead.
+ */
+@Deprecated
+public interface Factioned extends com.solarbiscuit.ratlib.faction.Factioned {
 }

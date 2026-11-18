@@ -25,7 +25,7 @@ public final class ClientReputationHandlers {
         ReputationSounds.play(faction, oldValue, newValue);
     }
 
-    public static void handleTradeReputation(ResourceLocation faction, int reputation, int discountPercent) {
+    public static void handleTradeReputation(ResourceLocation faction, int reputation, float discountPercent) {
         ClientReputation.setTradeOverlay(faction, reputation, discountPercent);
     }
 

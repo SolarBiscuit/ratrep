@@ -112,7 +112,7 @@ public final class ReputationScoreboards {
         if (value >= PlayerReputation.DEFAULT_MAX) {
             return Style.EMPTY.withColor(ChatFormatting.GOLD);
         }
-        if (value > 250) {
+        if (value > PlayerReputation.DEFAULT_MAX / 2) {
             return Style.EMPTY.withColor(ChatFormatting.DARK_GREEN);
         }
         if (value > 0) {
@@ -124,7 +124,7 @@ public final class ReputationScoreboards {
         if (value <= PlayerReputation.DEFAULT_MIN) {
             return Style.EMPTY.withColor(ChatFormatting.DARK_RED);
         }
-        if (value <= -250) {
+        if (value <= PlayerReputation.DEFAULT_MIN / 2) {
             return Style.EMPTY.withColor(TextColor.fromRgb(0xE53935));
         }
         return Style.EMPTY.withColor(TextColor.fromRgb(0xFF8888));
@@ -134,7 +134,7 @@ public final class ReputationScoreboards {
         if (value >= PlayerReputation.DEFAULT_MAX) {
             return ChatFormatting.GOLD.toString();
         }
-        if (value > 250) {
+        if (value > PlayerReputation.DEFAULT_MAX / 2) {
             return ChatFormatting.DARK_GREEN.toString();
         }
         if (value > 0) {
