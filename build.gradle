@@ -59,7 +59,8 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 repositories {
     maven {
         name = "RatLib local"
-        url = uri(file("${rootDir}/../[1.20.1]RatLib/mcmodsrepo"))
+        // Folder name has a space ("[1.20.1] RatLib"). Override with -Pratlib_repo=<path> if yours differs.
+        url = uri(file(project.findProperty('ratlib_repo') ?: "${rootDir}/../[1.20.1] RatLib/mcmodsrepo"))
     }
     maven {
         name = "Modrinth"
@@ -71,6 +72,13 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation fg.deobf("com.solarbiscuit:ratlib:${ratlib_version}")
     compileOnly fg.deobf("maven.modrinth:jade:${jade_version}")
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
 }
 
 tasks.named('processResources', ProcessResources).configure {

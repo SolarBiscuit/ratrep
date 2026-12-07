@@ -17,7 +17,6 @@ import com.solarbiscuit.ratrep.reputation.ReputationService;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.tags.TagKey;
@@ -26,24 +25,30 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.OnDatapackSyncEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
 
 @Mod.EventBusSubscriber(modid = RatRep.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ReputationData {
     private static final Gson GSON = new GsonBuilder().setLenient().create();
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** Files are read in this order, so "first file wins" is stable across launches and machines. */
+    private static final Comparator<ResourceLocation> FILE_ORDER = Comparator.comparing(ResourceLocation::toString);
 
     private ReputationData() {}
 
@@ -62,9 +67,18 @@ public final class ReputationData {
             RatRep.NETWORK.sendTo(event.getPlayer(), packet);
             return;
         }
-        for (ServerPlayer player : event.getPlayerList().getPlayers()) {
-            RatRep.NETWORK.sendTo(player, packet);
-        }
+        broadcast(packet);
+    }
+
+    /** Tag membership changed (both sides), so cached entity → faction results are stale. */
+    @SubscribeEvent
+    public static void tagsUpdated(TagsUpdatedEvent event) {
+        FactionLookup.invalidateCache();
+    }
+
+    /** Encodes once and sends the same payload to every player. */
+    private static void broadcast(SyncFactionsPacket packet) {
+        RatRep.NETWORK.raw().send(PacketDistributor.ALL.noArg(), packet);
     }
 
     public static final class FactionLoader extends SimpleJsonResourceReloadListener {
@@ -79,7 +93,10 @@ public final class ReputationData {
                 ResourceLocation id = json.has("id")
                         ? new ResourceLocation(GsonHelper.getAsString(json, "id"))
                         : fileId;
-                loaded.put(id, FactionParser.fromJson(id, json));
+                Faction faction = FactionParser.fromJson(id, json);
+                if (loaded.putIfAbsent(id, faction) != null) {
+                    LOGGER.warn("[RatRep] Faction {} is defined again in {}; keeping the first definition", id, fileId);
+                }
             });
             FactionRegistry.replace(loaded);
         }
@@ -92,21 +109,22 @@ public final class ReputationData {
 
         @Override
         protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
-            Map<ResourceLocation, ResourceLocation> entities = new HashMap<>();
-            Map<TagKey<EntityType<?>>, ResourceLocation> tags = new HashMap<>();
+            // Ordered: tag rules are matched in this order (first match wins).
+            Map<ResourceLocation, ResourceLocation> entities = new LinkedHashMap<>();
+            Map<TagKey<EntityType<?>>, ResourceLocation> tags = new LinkedHashMap<>();
             eachFile("entity faction", files, (fileId, json) -> {
                 ResourceLocation faction = new ResourceLocation(GsonHelper.getAsString(json, "faction"));
                 // Collect per file so a bad file adds nothing.
-                Map<ResourceLocation, ResourceLocation> fileEntities = new HashMap<>();
-                Map<TagKey<EntityType<?>>, ResourceLocation> fileTags = new HashMap<>();
+                Map<ResourceLocation, ResourceLocation> fileEntities = new LinkedHashMap<>();
+                Map<TagKey<EntityType<?>>, ResourceLocation> fileTags = new LinkedHashMap<>();
                 for (String raw : strings(json, "entity", "entities")) {
                     putEntity(fileEntities, raw, faction, fileId);
                 }
                 for (String raw : strings(json, "tag", "tags")) {
                     putTag(fileTags, raw, faction, fileId);
                 }
-                entities.putAll(fileEntities);
-                tags.putAll(fileTags);
+                fileEntities.forEach((entity, value) -> mergeFirst(entities, entity, value, "entity", fileId));
+                fileTags.forEach((tag, value) -> mergeFirst(tags, tag, value, "tag", fileId));
             });
             FactionLookup.replaceDatapack(entities, tags);
         }
@@ -119,7 +137,7 @@ public final class ReputationData {
 
         @Override
         protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
-            Map<ResourceLocation, List<Faction.KillAdjustment>> profiles = new HashMap<>();
+            Map<ResourceLocation, List<Faction.KillAdjustment>> profiles = new LinkedHashMap<>();
             eachFile("kill profile", files, (fileId, json) -> {
                 ResourceLocation entity = json.has("entity")
                         ? new ResourceLocation(GsonHelper.getAsString(json, "entity"))
@@ -133,19 +151,23 @@ public final class ReputationData {
                                 GsonHelper.getAsInt(row, "delta")));
                     });
                 }
-                profiles.put(entity, List.copyOf(adjustments));
+                if (profiles.putIfAbsent(entity, List.copyOf(adjustments)) != null) {
+                    LOGGER.warn("[RatRep] Kill profile for {} is defined again in {}; keeping the first one", entity, fileId);
+                }
             });
             KillProfiles.replace(profiles);
         }
     }
 
     /**
-     * Runs {@code reader} on each file, logging and skipping any file that fails
+     * Runs {@code reader} on each file in id order, logging and skipping any file that fails
      * instead of letting one bad file abort the whole datapack reload.
      */
     private static void eachFile(String kind, Map<ResourceLocation, JsonElement> files,
                                  BiConsumer<ResourceLocation, JsonObject> reader) {
-        files.forEach((fileId, element) -> {
+        Map<ResourceLocation, JsonElement> ordered = new TreeMap<>(FILE_ORDER);
+        ordered.putAll(files);
+        ordered.forEach((fileId, element) -> {
             try {
                 if (!element.isJsonObject()) {
                     throw new JsonParseException("top level must be a JSON object { ... }");
@@ -155,6 +177,17 @@ public final class ReputationData {
                 LOGGER.error("[RatRep] Skipping {} file {}: {}", kind, fileId, e.getMessage());
             }
         });
+    }
+
+    /** First file (in id order) to map a key keeps it; a conflicting later mapping is logged. */
+    private static <K> void mergeFirst(Map<K, ResourceLocation> into, K key, ResourceLocation faction,
+                                       String kind, ResourceLocation fileId) {
+        ResourceLocation existing = into.putIfAbsent(key, faction);
+        if (existing != null && !Objects.equals(existing, faction)) {
+            Object shown = key instanceof TagKey<?> tag ? tag.location() : key;
+            LOGGER.warn("[RatRep] {} {} is mapped to {} and again to {} in {}; keeping {}",
+                    kind, shown, existing, faction, fileId, existing);
+        }
     }
 
     /** Reads {@code single} (a string) plus {@code plural} (an array, or a lone string). */
@@ -221,11 +254,12 @@ public final class ReputationData {
             if (server == null) {
                 return;
             }
-            FactionLookup.rebuild();
-            SyncFactionsPacket packet = SyncFactionsPacket.create();
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                RatRep.NETWORK.sendTo(player, packet);
-            }
+            // Config reloads arrive on Forge's file-watcher thread; touch the tables and the
+            // network only from the server thread.
+            server.execute(() -> {
+                FactionLookup.rebuild();
+                broadcast(SyncFactionsPacket.create());
+            });
         }
     }
 }

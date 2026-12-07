@@ -1,6 +1,63 @@
 RatRep Patch Notes
 ==================
 
+1.1.1
+-----
+Performance, determinism, threading and GUI audit. Network protocol is unchanged (3):
+1.1.1 and 1.1.0 clients and servers can still connect to each other. Saves are unchanged.
+
+Fixes
+- Pop-ups, sounds and benefit labels now fire for negative milestones. 1.1.0 computed the
+  first milestone wrongly below 0 and missed most of them (e.g. -20 -> -30 skipped -25,
+  -48 -> -50 skipped -50). Going down onto a milestone also counts now (52 -> 50 pops at 50).
+- "/ratrep <player> add <faction> 2147483647" and other huge amounts no longer wrap around to
+  the faction's minimum; ReputationService.adjust saturates.
+- "/ratrep <player>" twice within 13 seconds no longer logs a client error, keeps the old
+  title or shows duplicate rows. When the sidebar hides, the server's own sidebar objective
+  comes back instead of being cleared. The sidebar objective is now named "ratrep_view".
+- Player reputation capabilities are invalidated with the player (no LazyOptional leak), and
+  the legacy "ratlib:reputation" copy is read for migration only instead of being saved a
+  second time with every player.
+- Old saves with both a legacy key (HOLY, ratrep:demonic, ...) and the new id load the new id.
+- One broken theme JSON is skipped and logged instead of failing the whole resource reload.
+- Reputation screen: no full-opacity text flash on the first/last frame of the fade, no
+  darker blobs in the corners of rounded panels, bar fills no longer fade twice as fast as
+  textures, and tiny windows no longer produce a negative panel size.
+- HUD pop-up: icons, frame, bar and the strike-through now fade out with the text, the last
+  fade frames no longer flash the text, and timing uses a monotonic clock.
+- The bar track keeps its 1.1.0 look; its alpha is now scaled during fades instead of being
+  OR-ed into the color.
+
+Threading
+- Editing ratrep-common.toml while a server runs no longer rebuilds the faction tables and
+  sends packets from Forge's config-watcher thread; the work runs on the server thread.
+- In single-player and on a LAN host, the client no longer overwrites the integrated
+  server's faction tables from the render thread when the sync packet arrives.
+- Shared faction tables are published safely between threads (volatile, immutable).
+- Client standings, the trade overlay and pop-ups are cleared on disconnect.
+
+Determinism
+- Datapack files are read in sorted id order. Duplicate faction ids, entity mappings, tag
+  mappings and kill profiles resolve "first file wins" and log a warning (was unpredictable).
+- An entity in two mapped tags resolves to the first tag rule, the same on every launch and
+  on client and server (1.1.0 depended on per-launch hash randomization).
+- Sync packets encode in sorted order, so identical state gives identical bytes every run.
+- GUI color math uses a StrictMath lookup table, so it gives the same results on every JDK.
+
+Performance
+- Standing changes sync once per player per tick instead of once per faction changed.
+- Entity -> faction lookups are cached per entity type (reset on /reload, config change and
+  tag reload) instead of a registry lookup plus a tag scan on every call.
+- Standings are stored as primitive ints (no boxing). The AI helpers do one faction lookup.
+- The faction sync packet is encoded once for all players.
+- Rounded panels draw as one batched call (was about 55 draw calls each), and the reputation
+  screen caches its sorted list, wrapped text and labels instead of rebuilding them every frame.
+- Faction colors, fallback themes and readable-text colors are cached.
+
+Build
+- build.gradle finds RatLib at "../[1.20.1] RatLib/mcmodsrepo" (override with
+  -Pratlib_repo=<path>). JUnit tests added: ./gradlew test.
+
 1.1.0
 -----
 - Reputation now ranges from -1000 to 1000 for every faction (was -500 to 500). Datapack

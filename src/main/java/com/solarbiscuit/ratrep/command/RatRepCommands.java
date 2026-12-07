@@ -123,7 +123,9 @@ public final class RatRepCommands {
         for (ServerPlayer target : targets) {
             int result = switch (mode) {
                 case ADD -> ReputationService.adjust(target, factionId, amount);
-                case SUBTRACT -> ReputationService.adjust(target, factionId, -amount);
+                // -Integer.MIN_VALUE overflows; adjust() itself saturates.
+                case SUBTRACT -> ReputationService.adjust(target, factionId,
+                        amount == Integer.MIN_VALUE ? Integer.MAX_VALUE : -amount);
                 case SET -> ReputationService.set(target, factionId, amount);
             };
             ctx.getSource().sendSuccess(() -> Component.translatable("command.ratrep.reputation.set",

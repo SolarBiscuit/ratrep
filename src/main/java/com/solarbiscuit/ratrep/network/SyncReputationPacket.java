@@ -7,13 +7,25 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 public record SyncReputationPacket(Map<ResourceLocation, Integer> scores) {
+    /** Copies {@code scores} sorted by faction id, so the encoded bytes don't depend on map order. */
     public static SyncReputationPacket of(Map<ResourceLocation, Integer> scores) {
-        return new SyncReputationPacket(Map.copyOf(scores));
+        List<ResourceLocation> keys = new ArrayList<>(scores.keySet());
+        keys.sort(Comparator.comparing(ResourceLocation::toString));
+        Map<ResourceLocation, Integer> sorted = new LinkedHashMap<>();
+        for (ResourceLocation key : keys) {
+            sorted.put(key, scores.get(key));
+        }
+        return new SyncReputationPacket(Collections.unmodifiableMap(sorted));
     }
 
     public static void encode(SyncReputationPacket packet, FriendlyByteBuf buf) {

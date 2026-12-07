@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class FactionRegistry {
-    private static Map<ResourceLocation, Faction> factions = Map.of();
+    // Replaced wholesale (never mutated) and read from the server thread, the render thread and,
+    // in singleplayer, both at once. volatile gives the new map safe publication.
+    private static volatile Map<ResourceLocation, Faction> factions = Map.of();
 
     private FactionRegistry() {}
 
@@ -30,6 +32,7 @@ public final class FactionRegistry {
         return factions.values();
     }
 
+    /** The current immutable map. A new instance after every replace, so identity can be used as a version. */
     public static Map<ResourceLocation, Faction> snapshot() {
         return factions;
     }

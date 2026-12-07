@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class KillProfiles {
-    private static Map<ResourceLocation, List<KillAdjustment>> byEntity = Map.of();
+    private static volatile Map<ResourceLocation, List<KillAdjustment>> byEntity = Map.of();
 
     private KillProfiles() {}
 

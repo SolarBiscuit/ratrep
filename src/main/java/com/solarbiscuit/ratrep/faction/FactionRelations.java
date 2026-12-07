@@ -33,14 +33,15 @@ public final class FactionRelations {
     }
 
     public static boolean shouldHuntPlayer(com.solarbiscuit.ratlib.faction.Factioned mob, Player player) {
-        Faction faction = FactionRegistry.get(mob.getFactionId());
+        // Called from mob targeting predicates: one faction lookup and one standing read.
+        ResourceLocation factionId = mob.getFactionId();
+        Faction faction = FactionRegistry.get(factionId);
         if (faction == null || !faction.huntsPlayer()) {
             return false;
         }
-        if (isMaxAlly(player, mob.getFactionId())) {
-            return false;
-        }
-        return isMortalEnemy(player, mob.getFactionId());
+        int standing = ReputationService.get(player, factionId);
+        return !ReputationThresholds.isMaxAlly(faction, standing)
+                && ReputationThresholds.isMortalEnemy(faction, standing);
     }
 
     public static boolean mayTargetPlayer(com.solarbiscuit.ratlib.faction.Factioned mob, Player player) {

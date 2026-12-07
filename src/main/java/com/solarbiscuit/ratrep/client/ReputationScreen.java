@@ -5,6 +5,8 @@ import com.solarbiscuit.ratrep.faction.Faction;
 import com.solarbiscuit.ratrep.faction.FactionRegistry;
 import com.solarbiscuit.ratrep.faction.Factions;
 import com.solarbiscuit.ratrep.reputation.ReputationThresholds;
+import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -24,9 +26,18 @@ public class ReputationScreen extends Screen {
     private static final int ROW_GAP = 6;
     private static final int LINE = 12;
     private static final int SCROLLBAR_W = 4;
+    /** Horizontal space the dropdown text loses to the row/dropdown insets and the scrollbar gutter. */
+    private static final int DROPDOWN_INSET = 38;
+    private static final int MIN_PANEL = 32;
 
-    private final Map<ResourceLocation, Boolean> open = new HashMap<>();
-    private final Map<ResourceLocation, Float> expand = new HashMap<>();
+    /** Bumped when themes, language-dependent text or config change; cached layouts are then rebuilt. */
+    private static int layoutGeneration;
+
+    private final Object2BooleanOpenHashMap<ResourceLocation> open = new Object2BooleanOpenHashMap<>();
+    private final Object2FloatOpenHashMap<ResourceLocation> expand = new Object2FloatOpenHashMap<>();
+    private final Map<ResourceLocation, RowLayout> layouts = new HashMap<>();
+    private List<Faction> sorted = List.of();
+    private Map<ResourceLocation, Faction> sortedFrom;
     private double scroll;
     private boolean draggingScroll;
     private int panelX;
@@ -37,18 +48,35 @@ public class ReputationScreen extends Screen {
     private float screenAlpha;
     private boolean closing;
 
+    /**
+     * Everything about a row that only changes with the standing, the wrap width or the faction
+     * table. Built once instead of every frame (text wrapping and translation lookups are costly).
+     */
+    private record RowLayout(int score, int wrapWidth, int generation, Map<ResourceLocation, Faction> registry,
+                             String scoreText, Component discountLine, boolean neutral,
+                             List<FormattedCharSequence> standing, List<BenefitLine> benefits, int dropdownHeight) {}
+
+    private record BenefitLine(String text, boolean positive) {}
+
     public ReputationScreen() {
         super(Component.translatable("screen.ratrep.reputation"));
+    }
+
+    /** Drops cached row layouts in any open screen (theme reload, language or config change). */
+    public static void invalidateLayouts() {
+        layoutGeneration++;
     }
 
     @Override
     protected void init() {
         super.init();
-        this.panelW = Math.min(400, this.width - 48);
-        this.panelH = this.height - 54;
+        // Clamp so tiny windows never produce a negative scissor box or an inverted thumb clamp.
+        this.panelW = Math.max(MIN_PANEL, Math.min(400, this.width - 48));
+        this.panelH = Math.max(MIN_PANEL, this.height - 54);
         this.panelX = this.width / 2 - this.panelW / 2;
         this.panelY = 32;
         this.lastNs = 0L;
+        this.layouts.clear();
     }
 
     @Override
@@ -61,7 +89,7 @@ public class ReputationScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         advanceAnimations();
         this.renderBackground(graphics);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, withAlpha(0xFFFFFF));
+        drawCenteredText(graphics, this.title, this.width / 2, 12, 0xFFFFFF);
 
         List<Faction> factions = sortedFactions();
         int contentH = contentHeight(factions);
@@ -69,10 +97,11 @@ public class ReputationScreen extends Screen {
 
         graphics.enableScissor(this.panelX, this.panelY, this.panelX + this.panelW, this.panelY + this.panelH);
         int y = this.panelY - (int) this.scroll;
+        int rowW = this.panelW - scrollbarReserve(contentH);
         for (Faction faction : factions) {
             int height = rowHeight(faction);
             if (y + height >= this.panelY && y <= this.panelY + this.panelH) {
-                renderRow(graphics, faction, this.panelX, y, this.panelW - scrollbarReserve(contentH), height);
+                renderRow(graphics, faction, this.panelX, y, rowW, height);
             }
             y += height + ROW_GAP;
         }
@@ -90,7 +119,8 @@ public class ReputationScreen extends Screen {
     private void renderRow(GuiGraphics graphics, Faction faction, int left, int top, int width, int height) {
         GuiTheme.fillRounded(graphics, left, top, left + width, top + height, 6, withAlpha(GuiTheme.rowPanel()));
         FactionTheme theme = FactionTheme.of(faction.id());
-        int score = ClientReputation.get(faction.id());
+        RowLayout layout = layout(faction);
+        int score = layout.score();
         int barX = left + 8 + ICON + 8;
         int barY = top + 22;
         int barH = 10;
@@ -98,32 +128,25 @@ public class ReputationScreen extends Screen {
         int iconY = barY + (barH - ICON) / 2;
 
         blitTinted(graphics, theme.icon(), left + 8, iconY, ICON);
-        graphics.drawString(this.font, faction.displayName(), barX, top + 6,
-                withAlpha(FactionPalette.nameColor(faction.id(), theme)), false);
-        String scoreText = String.valueOf(score);
-        graphics.drawString(this.font, scoreText, left + width - 14 - this.font.width(scoreText), top + 6,
-                withAlpha(GuiTheme.text()), false);
+        drawText(graphics, faction.displayName(), barX, top + 6, FactionPalette.nameColor(faction.id(), theme));
+        String scoreText = layout.scoreText();
+        drawText(graphics, scoreText, left + width - 14 - this.font.width(scoreText), top + 6, GuiTheme.text());
 
-        RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, this.screenAlpha);
+        // The renderer applies the fade alpha once, to fills and textures alike.
         ReputationBarRenderer.draw(graphics, theme, faction.id(), barX, barY, barW, barH, score,
                 faction.min(), faction.max(), alphaBits());
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         int statusY = barY + barH + 8;
-        String discount = ReputationThresholds.formatPercent(ReputationThresholds.discount(faction, score));
-        Component line = Component.translatable("screen.ratrep.reputation.discount", discount);
-        graphics.drawString(this.font, line, barX, statusY, withAlpha(GuiTheme.muted()), false);
+        drawText(graphics, layout.discountLine(), barX, statusY, GuiTheme.muted());
         String marker = isOpen(faction.id()) ? "-" : "+";
-        graphics.drawString(this.font, marker, left + width - 14 - this.font.width(marker), statusY,
-                withAlpha(GuiTheme.muted()), false);
+        drawText(graphics, marker, left + width - 14 - this.font.width(marker), statusY, GuiTheme.muted());
 
         float t = easeOut(expandProgress(faction.id()));
         if (t <= 0.01F) {
             return;
         }
         int dropTop = top + COLLAPSED;
-        int dropH = Math.round(dropdownHeight(faction) * t);
+        int dropH = Math.round(layout.dropdownHeight() * t);
         if (dropH <= 0) {
             return;
         }
@@ -135,27 +158,26 @@ public class ReputationScreen extends Screen {
             graphics.enableScissor(sx0, sy0, sx1, sy1);
             GuiTheme.fillRounded(graphics, left + 8, dropTop + 2, left + width - 8, dropTop + dropH - 2, 4,
                     withAlpha(GuiTheme.dropdownFill()));
-            renderDropdown(graphics, faction, score, left + 14, dropTop + 8, width - 28);
+            renderDropdown(graphics, layout, left + 14, dropTop + 8);
             graphics.disableScissor();
         }
     }
 
-    private void renderDropdown(GuiGraphics graphics, Faction faction, int score, int x, int y, int width) {
-        int standingColor = isNeutralStanding(score) ? GuiTheme.muted()
-                : score > 0 ? GuiTheme.positiveHeader() : GuiTheme.negativeHeader();
+    private void renderDropdown(GuiGraphics graphics, RowLayout layout, int x, int y) {
+        int standingColor = layout.neutral() ? GuiTheme.muted()
+                : layout.score() > 0 ? GuiTheme.positiveHeader() : GuiTheme.negativeHeader();
         int lineY = y;
-        for (FormattedCharSequence line : standingLines(faction, score, width)) {
-            graphics.drawString(this.font, line, x, lineY, withAlpha(standingColor), false);
+        for (FormattedCharSequence line : layout.standing()) {
+            drawText(graphics, line, x, lineY, standingColor);
             lineY += LINE;
         }
-        if (isNeutralStanding(score)) {
+        if (layout.neutral()) {
             return;
         }
         lineY += 4;
-        for (Faction.Benefit benefit : visibleBenefits(faction, score)) {
-            String text = this.font.plainSubstrByWidth(benefit.label().getString(), width);
-            int color = benefit.threshold() >= 0 ? GuiTheme.positiveHeader() : GuiTheme.negativeHeader();
-            graphics.drawString(this.font, text, x, lineY, withAlpha(color), false);
+        for (BenefitLine benefit : layout.benefits()) {
+            drawText(graphics, benefit.text(), x, lineY,
+                    benefit.positive() ? GuiTheme.positiveHeader() : GuiTheme.negativeHeader());
             lineY += LINE;
         }
     }
@@ -165,7 +187,8 @@ public class ReputationScreen extends Screen {
         if (this.closing) {
             return true;
         }
-        int contentH = contentHeight(sortedFactions());
+        List<Faction> factions = sortedFactions();
+        int contentH = contentHeight(factions);
         if (contentH > this.panelH && inScrollbar(mouseX, mouseY, contentH)) {
             this.draggingScroll = true;
             jumpScroll(mouseY, contentH);
@@ -176,7 +199,7 @@ public class ReputationScreen extends Screen {
             return super.mouseClicked(mouseX, mouseY, button);
         }
         int y = this.panelY - (int) this.scroll;
-        for (Faction faction : sortedFactions()) {
+        for (Faction faction : factions) {
             int height = rowHeight(faction);
             if (mouseY >= y && mouseY < y + COLLAPSED && mouseY >= this.panelY && mouseY < this.panelY + this.panelH) {
                 this.open.put(faction.id(), !isOpen(faction.id()));
@@ -276,10 +299,17 @@ public class ReputationScreen extends Screen {
         }
     }
 
+    /** Factions in display order; re-sorted only when the faction table is replaced. */
     private List<Faction> sortedFactions() {
-        List<Faction> factions = new ArrayList<>(FactionRegistry.all());
-        factions.sort(Factions.displayComparator());
-        return factions;
+        Map<ResourceLocation, Faction> registry = FactionRegistry.snapshot();
+        if (registry != this.sortedFrom) {
+            List<Faction> factions = new ArrayList<>(registry.values());
+            factions.sort(Factions.displayComparator());
+            this.sorted = List.copyOf(factions);
+            this.sortedFrom = registry;
+            this.layouts.clear();
+        }
+        return this.sorted;
     }
 
     private int contentHeight(List<Faction> factions) {
@@ -294,22 +324,44 @@ public class ReputationScreen extends Screen {
     }
 
     private int rowHeight(Faction faction) {
-        return COLLAPSED + Math.round(dropdownHeight(faction) * easeOut(expandProgress(faction.id())));
-    }
-
-    private int dropdownHeight(Faction faction) {
-        int score = ClientReputation.get(faction.id());
-        // Matches the wrap width renderDropdown gets: row width minus the 28px dropdown inset.
-        int lines = Math.max(1, standingLines(faction, score, this.panelW - 38).size());
-        if (isNeutralStanding(score)) {
-            return 12 + lines * LINE + 8;
+        float t = expandProgress(faction.id());
+        if (t <= 0.0F) {
+            // Collapsed rows don't need their dropdown text wrapped at all.
+            return COLLAPSED;
         }
-        int visible = visibleBenefits(faction, score).size();
-        return 12 + lines * LINE + (visible > 0 ? 4 + visible * LINE : 0) + 8;
+        return COLLAPSED + Math.round(layout(faction).dropdownHeight() * easeOut(t));
     }
 
-    private List<FormattedCharSequence> standingLines(Faction faction, int score, int width) {
-        return this.font.split(ReputationThresholds.standing(faction, score), Math.max(40, width));
+    private RowLayout layout(Faction faction) {
+        int score = ClientReputation.get(faction.id());
+        // One wrap width for both height and drawing, so the reserved space always fits the text.
+        int wrap = Math.max(40, this.panelW - DROPDOWN_INSET);
+        Map<ResourceLocation, Faction> registry = FactionRegistry.snapshot();
+        RowLayout cached = this.layouts.get(faction.id());
+        if (cached != null && cached.score() == score && cached.wrapWidth() == wrap
+                && cached.generation() == layoutGeneration && cached.registry() == registry) {
+            return cached;
+        }
+        boolean neutral = isNeutralStanding(score);
+        List<FormattedCharSequence> standing = List.copyOf(
+                this.font.split(ReputationThresholds.standing(faction, score), wrap));
+        List<BenefitLine> benefits = new ArrayList<>();
+        if (!neutral) {
+            for (Faction.Benefit benefit : visibleBenefits(faction, score)) {
+                benefits.add(new BenefitLine(this.font.plainSubstrByWidth(benefit.label().getString(), wrap),
+                        benefit.threshold() >= 0));
+            }
+        }
+        int lines = Math.max(1, standing.size());
+        int dropdown = neutral
+                ? 12 + lines * LINE + 8
+                : 12 + lines * LINE + (benefits.isEmpty() ? 0 : 4 + benefits.size() * LINE) + 8;
+        Component discount = Component.translatable("screen.ratrep.reputation.discount",
+                ReputationThresholds.formatPercent(ReputationThresholds.discount(faction, score)));
+        RowLayout layout = new RowLayout(score, wrap, layoutGeneration, registry, String.valueOf(score), discount,
+                neutral, standing, List.copyOf(benefits), dropdown);
+        this.layouts.put(faction.id(), layout);
+        return layout;
     }
 
     private static boolean isNeutralStanding(int score) {
@@ -332,11 +384,11 @@ public class ReputationScreen extends Screen {
     }
 
     private boolean isOpen(ResourceLocation id) {
-        return this.open.getOrDefault(id, false);
+        return this.open.getBoolean(id);
     }
 
     private float expandProgress(ResourceLocation id) {
-        return this.expand.getOrDefault(id, 0.0F);
+        return this.expand.getFloat(id);
     }
 
     private static float easeOut(float t) {
@@ -357,11 +409,44 @@ public class ReputationScreen extends Screen {
         return Mth.clamp(Math.round(this.screenAlpha * 255.0F), 0, 255) << 24;
     }
 
+    // Text helpers: Font draws alpha 0..3 as fully opaque, so nearly transparent text is skipped
+    // (otherwise every label flashes at full strength on the first and last frame of the fade).
+
+    private void drawText(GuiGraphics graphics, Component text, int x, int y, int color) {
+        int argb = withAlpha(color);
+        if (GuiTheme.visibleText(argb)) {
+            graphics.drawString(this.font, text, x, y, argb, false);
+        }
+    }
+
+    private void drawText(GuiGraphics graphics, String text, int x, int y, int color) {
+        int argb = withAlpha(color);
+        if (GuiTheme.visibleText(argb)) {
+            graphics.drawString(this.font, text, x, y, argb, false);
+        }
+    }
+
+    private void drawText(GuiGraphics graphics, FormattedCharSequence text, int x, int y, int color) {
+        int argb = withAlpha(color);
+        if (GuiTheme.visibleText(argb)) {
+            graphics.drawString(this.font, text, x, y, argb, false);
+        }
+    }
+
+    private void drawCenteredText(GuiGraphics graphics, Component text, int x, int y, int color) {
+        int argb = withAlpha(color);
+        if (GuiTheme.visibleText(argb)) {
+            graphics.drawCenteredString(this.font, text, x, y, argb);
+        }
+    }
+
     private void blitTinted(GuiGraphics graphics, ResourceLocation texture, int x, int y, int size) {
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, this.screenAlpha);
         graphics.blit(texture, x, y, 0.0F, 0.0F, size, size, size, size);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.disableBlend();
     }
 
     private int scrollbarReserve(int contentH) {
@@ -392,7 +477,7 @@ public class ReputationScreen extends Screen {
     }
 
     private int thumbHeight(int contentH) {
-        return Mth.clamp(this.panelH * this.panelH / Math.max(1, contentH), 16, this.panelH);
+        return Mth.clamp(this.panelH * this.panelH / Math.max(1, contentH), 16, Math.max(16, this.panelH));
     }
 
     private void drawScrollbar(GuiGraphics graphics, int contentH) {

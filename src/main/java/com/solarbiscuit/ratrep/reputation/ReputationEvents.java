@@ -11,6 +11,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -31,8 +33,25 @@ public final class ReputationEvents {
             return;
         }
         PlayerReputationProvider provider = new PlayerReputationProvider();
+        // The legacy id only migrates old saves; it shares the same data and writes nothing.
+        PlayerReputationProvider legacy = new PlayerReputationProvider(provider.reputation(), true);
         event.addCapability(CAPABILITY_ID, provider);
-        event.addCapability(LEGACY_CAPABILITY_ID, new PlayerReputationProvider(provider.reputation()));
+        event.addCapability(LEGACY_CAPABILITY_ID, legacy);
+        // Invalidate the LazyOptionals when the player's caps are invalidated (removal, clone).
+        event.addListener(provider::invalidate);
+        event.addListener(legacy::invalidate);
+    }
+
+    @SubscribeEvent
+    public static void serverTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            ReputationService.flushDirty(event.getServer());
+        }
+    }
+
+    @SubscribeEvent
+    public static void serverStopped(ServerStoppedEvent event) {
+        ReputationService.clearDirty();
     }
 
     @SubscribeEvent

@@ -55,7 +55,6 @@ public final class FactionMerchants {
                         "ratrep.reputation.refuse_trade", ReputationThresholds.factionName(factionId)), true);
                 return InteractionResult.sidedSuccess(false);
             }
-            villager.getOffers();
             applyReputationPricing(player, factionId, villager.getOffers());
             if (player instanceof ServerPlayer serverPlayer) {
                 RatRep.NETWORK.sendTo(serverPlayer, new TradeReputationPacket(

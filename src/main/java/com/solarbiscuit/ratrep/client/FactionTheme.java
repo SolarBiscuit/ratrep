@@ -40,7 +40,18 @@ public record FactionTheme(
         }
     }
 
+    // Render thread only; cleared on theme reload. Avoids a new record + ResourceLocation per frame.
+    private static final java.util.Map<ResourceLocation, FactionTheme> FALLBACKS = new java.util.HashMap<>();
+
     public static FactionTheme fallback(ResourceLocation factionId) {
+        return FALLBACKS.computeIfAbsent(factionId, FactionTheme::createFallback);
+    }
+
+    static void clearCaches() {
+        FALLBACKS.clear();
+    }
+
+    private static FactionTheme createFallback(ResourceLocation factionId) {
         String path = factionId == null ? "neutral" : factionId.getPath();
         ResourceLocation icon = new ResourceLocation(factionId == null ? RatRep.MOD_ID : factionId.getNamespace(),
                 "textures/gui/reputation/" + path + ".png");

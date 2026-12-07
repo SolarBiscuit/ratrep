@@ -180,7 +180,8 @@ Everything not written in the file uses its default (range −1000…1000, refus
 - **Whole-file override, no merging.** When two enabled datapacks contain the *same path*, the one higher in the `/datapack list` order wins and the lower file is ignored completely. Fields are **not** merged, so an override must restate every field you care about; anything left out falls back to the defaults below, not to the built-in file's values.
 - **Override a built-in faction:** ship `data/ratrep/ratrep/factions/<name>.json` (same path as the jar).
 - **Remove a built-in faction:** override it with `{ "enabled": false }`.
-- **Different files, same id.** A faction file can set `"id"` to claim another id. If two different files end up with the same faction id (or two kill profiles name the same `entity`), only one survives and which one is **not predictable**. Override by path instead of by `"id"`.
+- **Read order.** Within each folder, files are read in alphabetical order of their file id (`namespace:path`). This makes every "first one wins" rule below the same on every launch, machine, server and client.
+- **Different files, same id.** A faction file can set `"id"` to claim another id. If two different files end up with the same faction id (or two kill profiles name the same `entity`), the **first file in read order** wins and the later one is logged as a warning (`... is defined again in ...; keeping the first`). Override by path instead of by `"id"`.
 - **entity_factions files are combined.** All entity_factions files from every pack and namespace go into one table. They do not replace each other unless they share a path.
 - **Strict JSON.** No comments, no trailing commas. A file with a syntax error is skipped and logged. A file that parses but has a wrong value (wrong type, missing required field, invalid id) is also skipped and logged as `[RatRep] Skipping <kind> file <id>: <reason>`; every other file still loads (see [Troubleshooting](#troubleshooting)).
 - **Resource locations** must be lowercase `namespace:path` (`a-z 0-9 _ - . /`). A bare name without a namespace means `minecraft:<name>`. Tags are written without `#` (a leading `#` is tolerated in entity_factions `tag`/`tags`).
@@ -324,7 +325,7 @@ If the victim's faction id is not a loaded (enabled) faction, steps 3–4 do not
 
 Fixed client behavior:
 
-- HUD pop-ups fire when standing crosses a multiple of **25** (or returns to 0). A benefit threshold that isn't a multiple of 25 still fires its event, but may not get a pop-up.
+- HUD pop-ups fire when standing reaches or passes a multiple of **25** it wasn't already on, in either direction and on both sides of 0 (so −2 per kill pops at −25, −50, ... and 52 → 50 pops at 50). Returning to 0 counts. A benefit threshold that isn't a multiple of 25 still fires its event, but may not get a pop-up.
 - The pop-up shows the label of the furthest benefit crossed. If several benefits share a threshold, the first one listed is shown.
 - Marker overlays play when crossing **half of `max`** (±500 for the stock factions) or reaching the cap (`|standing| >= max`).
 - Bar colors ramp in 25-point steps and are fully saturated at the faction's `min`/`max`.
@@ -389,7 +390,8 @@ Things to know:
 
 - An entity or tag id that is not a valid resource location (uppercase, spaces) is skipped with a `[RatRep] Ignoring invalid ... id` warning; the rest of the file still loads. A *valid* id that matches nothing (a typo like `minecraft:zombe`, or a mod that isn't installed) is kept but never matches, with no log message. An invalid `faction` id skips the whole file.
 - `faction` is not checked against the loaded factions. Mobs mapped to a missing or disabled faction show its raw name in Jade, and kills give nothing (unless a kill profile applies).
-- If the same entity is mapped to two factions in different files, or matches two mapped tags, which faction wins is unpredictable. Map each mob once.
+- If the same entity is mapped to two factions in different files, the **first file in read order** wins and the conflict is logged (`[RatRep] entity ... is mapped to ... and again to ...`). The same goes for one tag mapped twice.
+- If an entity matches two mapped tags, the tag that comes **first** wins: tags are tried in file read order, then in the order they appear inside the file. Servers and clients use the same order. Still, map each mob once where you can.
 - A datapack mapping makes a mob count for kills, trades, Jade, and trader pricing. It does **not** change the mob's AI. True Ally peace and Mortal Enemy hunting only exist for mobs whose code asks RatRep (Solar's Mobs).
 
 ### Kill profiles
@@ -422,7 +424,9 @@ If present for that entity type, these deltas **replace** faction `on_killed` / 
 
 ### /reload and client sync
 
-- `/reload` re-reads all three folders and then sends every connected client the full faction list, entity table, tag table, and config removals. Joining players get the same packet. The reputation screen, HUD, and Jade update immediately. Players do not need the datapack installed.
+- `/reload` re-reads all three folders and then sends every connected client the full faction list, entity table, tag table, and config removals. The packet is encoded once and the same bytes go to everyone. Joining players get the same packet. The reputation screen, HUD, and Jade update immediately. Players do not need the datapack installed.
+- Editing `ratrep-common.toml` while the server runs re-applies the `_extra`/`_remove` lists on the server thread and re-sends the table.
+- Standing changes are synced to the player **once per server tick**, at the end of the tick, however many factions changed (a kill usually changes several). Pop-ups are still sent the moment they happen.
 - Theme JSON and textures are client resources. They reload with `F3+T`, not `/reload`.
 - Player standings are **not** re-clamped on reload. If you lower `max` from 1000 to 200, a player at 1000 stays at 1000 (and counts as a True Ally) until their standing changes again.
 - Disabling or removing a faction keeps players' stored scores. Re-enabling it brings them back.
@@ -527,7 +531,7 @@ The fill color lerps pale→deep (positive) or negative_pale→negative_deep (ne
 
 With a non-default `colorVision` setting, the eight stock faction *names* (by id path, e.g. any `*:evil`) use the built-in accessibility palette instead of the theme colors.
 
-An invalid resource location in a theme file (uppercase, spaces) fails the resource reload. Keep ids lowercase.
+A theme file with a problem (invalid resource location such as uppercase or spaces, wrong value type, top level not an object) is skipped and logged as `[RatRep] Skipping theme file <id>: <reason>`; that faction falls back to the default look and every other theme still loads. Keep ids lowercase.
 
 ### Sounds
 
@@ -569,7 +573,7 @@ Soft-dependency friendly. Content mods only need RatLib to declare membership.
 - **Membership:** implement `com.solarbiscuit.ratlib.faction.Factioned` (`ResourceLocation getFactionId()`) on your entity. `com.solarbiscuit.ratrep.faction.Factioned` is deprecated. Datapack entity mappings and config lists take priority over `getFactionId()` for kills, Jade, and pricing.
 - **Ids:** `com.solarbiscuit.ratrep.faction.Factions` has the eight constants (`VIRTUE`, `AETHER`, ...). `HOLY`/`DEMONIC` are deprecated aliases. `Factions.canonicalize(id)` maps old ids.
 - **Lookups:** `FactionRegistry.get(id)` / `all()` (enabled datapack factions, synced to clients). `FactionLookup.idOf(entity)` / `factionOf(entity)` use the full lookup order.
-- **Reading and changing standing (server):** `ReputationService.get(player, id)`, `set(player, id, value)`, `adjust(player, id, delta)`. Changes clamp, sync to the client, fire events, and show pop-ups.
+- **Reading and changing standing (server):** `ReputationService.get(player, id)`, `set(player, id, value)`, `adjust(player, id, delta)`. Changes clamp, fire events, show pop-ups, and are synced to the client at the end of the tick (`ReputationService.sync(player)` sends immediately). `adjust` saturates instead of overflowing, so `adjust(p, id, Integer.MAX_VALUE)` lands on the faction's `max`. All of these are for the server thread only.
 - **AI helpers:** `FactionRelations.isMaxAlly(player, id)`, `isMortalEnemy(player, id)`, `cannotAttackPlayer(mob, target)`, `shouldHuntPlayer(mob, player)` (honors `hunts_player`), `isFoeOf(factionId, target)` (uses `enemies`).
 - **Events** (all on `MinecraftForge.EVENT_BUS`, server side):
 
@@ -580,4 +584,4 @@ Soft-dependency friendly. Content mods only need RatLib to declare membership.
 | `ReputationBenefitEvent` | no | For each `benefits` row crossed by a change; `gained()` tells the direction. |
 | `RegisterReputationBenefitTypeEvent` | no | Posted once, lazily (first datapack sync or first benefit crossing). Call `register(type, handler)` to run code when a benefit of that `type` is crossed. Subscribe early (mod constructor or a static `@EventBusSubscriber`). |
 
-Order inside a change: client sync → `ReputationChangedEvent` → benefit events/handlers → pop-up → opposite-faction penalty.
+Order inside a change: `ReputationChangedEvent` → benefit events/handlers → pop-up → opposite-faction penalty. The client sync for all of a tick's changes follows at the end of the tick.

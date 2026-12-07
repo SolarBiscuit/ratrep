@@ -3,21 +3,15 @@ package com.solarbiscuit.ratrep.reputation;
 import com.solarbiscuit.ratrep.RatRep;
 import com.solarbiscuit.ratrep.faction.FactionRelations;
 import com.solarbiscuit.ratrep.faction.Factions;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.Spider;
-import net.minecraft.world.entity.monster.WitherSkeleton;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import java.util.Set;
 
 @Mod.EventBusSubscriber(modid = RatRep.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class VanillaHostilityEvents {
@@ -55,17 +49,18 @@ public final class VanillaHostilityEvents {
         return FactionRelations.isMaxAlly(player, Factions.EVIL);
     }
 
+    /**
+     * Vanilla zombies (incl. husks, drowned, zombie villagers), creepers, skeletons (incl. strays)
+     * and spiders (incl. cave spiders). Zombified piglins and wither skeletons are excluded, as are
+     * modded subclasses (they have their own entity types). Identity check, no registry lookup.
+     */
+    private static final Set<EntityType<?>> COVERED = Set.of(
+            EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIE_VILLAGER,
+            EntityType.CREEPER,
+            EntityType.SKELETON, EntityType.STRAY,
+            EntityType.SPIDER, EntityType.CAVE_SPIDER);
+
     private static boolean isCoveredVanilla(LivingEntity entity) {
-        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-        if (key == null || !"minecraft".equals(key.getNamespace())) {
-            return false;
-        }
-        if (entity instanceof ZombifiedPiglin || entity instanceof WitherSkeleton) {
-            return false;
-        }
-        return entity instanceof Zombie
-                || entity instanceof Creeper
-                || entity instanceof AbstractSkeleton
-                || entity instanceof Spider;
+        return COVERED.contains(entity.getType());
     }
 }

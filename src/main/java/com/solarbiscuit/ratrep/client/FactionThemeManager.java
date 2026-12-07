@@ -4,18 +4,23 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 
+import org.slf4j.Logger;
+
 import java.util.HashMap;
 import java.util.Map;
 
 public final class FactionThemeManager extends SimpleJsonResourceReloadListener {
     private static final Gson GSON = new GsonBuilder().setLenient().create();
-    private static Map<ResourceLocation, FactionTheme> themes = Map.of();
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static volatile Map<ResourceLocation, FactionTheme> themes = Map.of();
 
     public FactionThemeManager() {
         super(GSON, "ratrep/themes");
@@ -28,8 +33,27 @@ public final class FactionThemeManager extends SimpleJsonResourceReloadListener 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
         Map<ResourceLocation, FactionTheme> loaded = new HashMap<>();
-        files.forEach((id, element) -> loaded.put(id, parse(id, element.getAsJsonObject())));
+        files.forEach((id, element) -> {
+            // One bad theme must not fail the whole client resource reload.
+            try {
+                if (!element.isJsonObject()) {
+                    throw new JsonParseException("top level must be a JSON object { ... }");
+                }
+                loaded.put(id, parse(id, element.getAsJsonObject()));
+            } catch (RuntimeException e) {
+                LOGGER.error("[RatRep] Skipping theme file {}: {}", id, e.getMessage());
+            }
+        });
         themes = Map.copyOf(loaded);
+        clearDerivedCaches();
+    }
+
+    /** Drops everything computed from themes or client config (colors, fallbacks, readable text). */
+    public static void clearDerivedCaches() {
+        FactionTheme.clearCaches();
+        FactionPalette.clearCaches();
+        GuiTheme.clearCaches();
+        ReputationScreen.invalidateLayouts();
     }
 
     private static FactionTheme parse(ResourceLocation id, JsonObject json) {

@@ -5,13 +5,13 @@ import com.solarbiscuit.ratlib.client.config.SolConfigScreen;
 import com.solarbiscuit.ratlib.client.config.SolConfigTabs;
 import com.solarbiscuit.ratrep.RatRep;
 import com.solarbiscuit.ratrep.config.RatRepClientConfig;
-import com.solarbiscuit.ratrep.reputation.ReputationThresholds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ConfigScreenHandler;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -21,6 +21,7 @@ import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 
@@ -71,6 +72,15 @@ public final class RatRepClient {
         event.registerReloadListener(new FactionThemeManager());
     }
 
+    @SubscribeEvent
+    public static void onClientConfig(ModConfigEvent event) {
+        // GUI theme / color vision changed (file edit or config screen): recompute derived colors.
+        // Config events can arrive off the render thread, so hand the work to it.
+        if (event.getConfig().getSpec() == RatRepClientConfig.SPEC) {
+            Minecraft.getInstance().execute(FactionThemeManager::clearDerivedCaches);
+        }
+    }
+
     @Mod.EventBusSubscriber(modid = RatRep.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeClient {
         private ForgeClient() {}
@@ -91,12 +101,17 @@ public final class RatRepClient {
             if (!(event.getScreen() instanceof MerchantScreen) || !ClientReputation.hasTradeOverlay()) {
                 return;
             }
-            Minecraft mc = Minecraft.getInstance();
-            Component line = Component.translatable("ratrep.reputation.trade_label",
-                    ReputationThresholds.factionName(ClientReputation.tradeFaction()),
-                    ClientReputation.tradeReputation(),
-                    ReputationThresholds.formatPercent(ClientReputation.tradeDiscount()));
-            event.getGuiGraphics().drawString(mc.font, line, 8, 6, 0xFFFFFF, true);
+            Component line = ClientReputation.tradeLabel();
+            if (line != null) {
+                event.getGuiGraphics().drawString(Minecraft.getInstance().font, line, 8, 6, 0xFFFFFF, true);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            // Don't carry the last server's standings or pop-ups into the next one.
+            ClientReputation.clear();
+            ReputationHudOverlay.reset();
         }
 
         @SubscribeEvent

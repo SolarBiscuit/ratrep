@@ -8,14 +8,16 @@ import java.util.List;
 import java.util.Map;
 
 public final class Factions {
-    public static final ResourceLocation VIRTUE = RatRep.id("virtue");
-    public static final ResourceLocation AETHER = RatRep.id("aether");
-    public static final ResourceLocation NATURE = RatRep.id("nature");
-    public static final ResourceLocation NEUTRAL = RatRep.id("neutral");
-    public static final ResourceLocation MAGIC = RatRep.id("magic");
-    public static final ResourceLocation ENDER = RatRep.id("ender");
-    public static final ResourceLocation NETHER = RatRep.id("nether");
-    public static final ResourceLocation EVIL = RatRep.id("evil");
+    // Built here rather than via RatRep.id(): that would class-initialize the mod class (and its
+    // network channel) from anything that merely touches a faction id.
+    public static final ResourceLocation VIRTUE = id("virtue");
+    public static final ResourceLocation AETHER = id("aether");
+    public static final ResourceLocation NATURE = id("nature");
+    public static final ResourceLocation NEUTRAL = id("neutral");
+    public static final ResourceLocation MAGIC = id("magic");
+    public static final ResourceLocation ENDER = id("ender");
+    public static final ResourceLocation NETHER = id("nether");
+    public static final ResourceLocation EVIL = id("evil");
 
     /** @deprecated Use {@link #AETHER}. Kept so older Solar's Mobs jars do not NoSuchFieldError. */
     @Deprecated
@@ -34,10 +36,15 @@ public final class Factions {
             NETHER, AETHER);
 
     private static final Map<ResourceLocation, ResourceLocation> ALIASES = Map.of(
-            RatRep.id("holy"), AETHER,
-            RatRep.id("demonic"), NETHER);
+            id("holy"), AETHER,
+            id("demonic"), NETHER);
 
     private Factions() {}
+
+    @SuppressWarnings("removal")
+    private static ResourceLocation id(String path) {
+        return new ResourceLocation(RatRep.MOD_ID, path);
+    }
 
     public static ResourceLocation canonicalize(ResourceLocation id) {
         if (id == null) {

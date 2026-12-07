@@ -82,22 +82,21 @@ public final class ReputationThresholds {
         return faction != null && reputation <= faction.min();
     }
 
+    /**
+     * True when the change reaches or passes a multiple of {@link #MILESTONE} it was not already on:
+     * a mark in {@code (old, new]} going up, or in {@code [new, old)} going down. 0 is a mark, so
+     * returning to 0 counts. O(1) and symmetric for negative standings.
+     */
     public static boolean crossedMilestone(int oldValue, int newValue) {
-        if (oldValue == newValue) {
-            return false;
+        if (newValue > oldValue) {
+            // Highest mark <= newValue must lie above oldValue.
+            return Math.floorDiv((long) newValue, MILESTONE) * MILESTONE > oldValue;
         }
-        int lo = Math.min(oldValue, newValue);
-        int hi = Math.max(oldValue, newValue);
-        int first = ((lo + MILESTONE - 1) / MILESTONE) * MILESTONE;
-        if (first == lo) {
-            first += MILESTONE;
+        if (newValue < oldValue) {
+            // Highest mark < oldValue must lie at or above newValue.
+            return Math.floorDiv((long) oldValue - 1L, MILESTONE) * MILESTONE >= newValue;
         }
-        for (int mark = first; mark <= hi; mark += MILESTONE) {
-            if (mark != oldValue && ((oldValue < mark && newValue >= mark) || (oldValue > mark && newValue <= mark))) {
-                return true;
-            }
-        }
-        return oldValue != 0 && newValue == 0;
+        return false;
     }
 
     public static OptionalInt newestBenefitThreshold(Faction faction, int oldValue, int newValue) {

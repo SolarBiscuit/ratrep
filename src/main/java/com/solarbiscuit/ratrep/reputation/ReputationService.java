@@ -9,7 +9,9 @@ import com.solarbiscuit.ratrep.faction.FactionRegistry;
 import com.solarbiscuit.ratrep.faction.Factions;
 import com.solarbiscuit.ratrep.network.ReputationPopupPacket;
 import com.solarbiscuit.ratrep.network.SyncReputationPacket;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
@@ -17,11 +19,14 @@ import net.minecraftforge.common.MinecraftForge;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.UUID;
 
 public final class ReputationService {
     private static final Map<String, RegisterReputationBenefitTypeEvent.Handler> BENEFIT_HANDLERS = new HashMap<>();
     private static final ThreadLocal<Boolean> APPLYING_OPPOSITE = ThreadLocal.withInitial(() -> false);
     private static final int OPPOSITE_PENALTY = 10;
+    /** Players whose standings changed this tick; one sync each at end of tick. Server thread only. */
+    private static final ObjectLinkedOpenHashSet<UUID> DIRTY = new ObjectLinkedOpenHashSet<>();
     private static boolean benefitTypesRegistered;
 
     private ReputationService() {}
@@ -46,21 +51,56 @@ public final class ReputationService {
         Faction faction = FactionRegistry.get(factionId);
         int min = faction == null ? PlayerReputation.DEFAULT_MIN : faction.min();
         int max = faction == null ? PlayerReputation.DEFAULT_MAX : faction.max();
-        int old = get(player, factionId);
-        int neu = get(player).set(factionId, value, min, max);
+        PlayerReputation reputation = get(player);
+        int old = reputation.get(factionId);
+        int neu = reputation.set(factionId, value, min, max);
         onChanged(player, factionId, faction, old, neu);
         return neu;
     }
 
+    /** Adds {@code delta} (saturating, never wraps around) and clamps to the faction's range. */
     public static int adjust(Player player, ResourceLocation factionId, int delta) {
+        int current = get(player, factionId);
         if (delta == 0) {
-            return get(player, factionId);
+            return current;
         }
-        return set(player, factionId, get(player, factionId) + delta);
+        return set(player, factionId, saturatedAdd(current, delta));
     }
 
+    static int saturatedAdd(int a, int b) {
+        long sum = (long) a + b;
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, sum));
+    }
+
+    /** Sends the player's full standings now. */
     public static void sync(ServerPlayer player) {
+        DIRTY.remove(player.getUUID());
         RatRep.NETWORK.sendTo(player, SyncReputationPacket.of(get(player).snapshot()));
+    }
+
+    /** Queues one full sync for the end of the current server tick. */
+    public static void markDirty(ServerPlayer player) {
+        DIRTY.add(player.getUUID());
+    }
+
+    /** Sends the queued syncs. Called at the end of every server tick. */
+    public static void flushDirty(MinecraftServer server) {
+        if (DIRTY.isEmpty()) {
+            return;
+        }
+        UUID[] pending = DIRTY.toArray(new UUID[0]);
+        DIRTY.clear();
+        for (UUID id : pending) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null && !player.hasDisconnected()) {
+                RatRep.NETWORK.sendTo(player, SyncReputationPacket.of(get(player).snapshot()));
+            }
+        }
+    }
+
+    /** Drops queued syncs, e.g. when the server stops. */
+    public static void clearDirty() {
+        DIRTY.clear();
     }
 
     public static void resetAll(Player player) {
@@ -78,7 +118,8 @@ public final class ReputationService {
         if (oldValue == newValue || player.level().isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        sync(serverPlayer);
+        // One kill can change several factions (plus the opposite penalty); send one sync per tick.
+        markDirty(serverPlayer);
         MinecraftForge.EVENT_BUS.post(new ReputationChangedEvent(serverPlayer, factionId, faction, oldValue, newValue));
         fireBenefits(serverPlayer, faction, oldValue, newValue);
         if (ReputationThresholds.crossedMilestone(oldValue, newValue)) {

@@ -32,7 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Mod.EventBusSubscriber(modid = RatRep.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ReputationScoreboards {
-    private static final String OBJECTIVE_ID = "ratrep";
+    // Client-only objective. Namespaced so it can't clash with a server objective called "ratrep".
+    private static final String OBJECTIVE_ID = "ratrep_view";
     private static final int DISPLAY_TICKS = 260;
     private static final Map<UUID, Integer> REMAINING = new ConcurrentHashMap<>();
 
@@ -50,12 +51,13 @@ public final class ReputationScoreboards {
     }
 
     public static void show(ServerPlayer viewer, ServerPlayer target) {
-        Scoreboard board = new Scoreboard();
-        Objective objective = board.addObjective(
-                OBJECTIVE_ID,
-                ObjectiveCriteria.DUMMY,
-                Component.translatable("command.ratrep.reputation.sidebar", target.getName()),
-                ObjectiveCriteria.RenderType.INTEGER);
+        if (REMAINING.containsKey(viewer.getUUID())) {
+            // Already showing: drop the old objective first. A second ADD throws on the client and
+            // would keep the old title and any entries whose color code has changed.
+            viewer.connection.send(new ClientboundSetObjectivePacket(
+                    objective(Component.literal("Reputation")), ClientboundSetObjectivePacket.METHOD_REMOVE));
+        }
+        Objective objective = objective(Component.translatable("command.ratrep.reputation.sidebar", target.getName()));
         viewer.connection.send(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_ADD));
         for (Faction faction : FactionRegistry.all()) {
             int value = ReputationService.get(target, faction.id());
@@ -72,15 +74,17 @@ public final class ReputationScoreboards {
     }
 
     public static void hide(ServerPlayer viewer) {
-        Scoreboard board = new Scoreboard();
-        Objective objective = board.addObjective(
-                OBJECTIVE_ID,
-                ObjectiveCriteria.DUMMY,
-                Component.literal("Reputation"),
-                ObjectiveCriteria.RenderType.INTEGER);
-        viewer.connection.send(new ClientboundSetDisplayObjectivePacket(Scoreboard.DISPLAY_SLOT_SIDEBAR, null));
-        viewer.connection.send(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE));
+        // Put back whatever the server itself shows in the sidebar (null if nothing).
+        Objective serverSidebar = viewer.getScoreboard().getDisplayObjective(Scoreboard.DISPLAY_SLOT_SIDEBAR);
+        viewer.connection.send(new ClientboundSetDisplayObjectivePacket(Scoreboard.DISPLAY_SLOT_SIDEBAR, serverSidebar));
+        viewer.connection.send(new ClientboundSetObjectivePacket(
+                objective(Component.literal("Reputation")), ClientboundSetObjectivePacket.METHOD_REMOVE));
         REMAINING.remove(viewer.getUUID());
+    }
+
+    private static Objective objective(Component title) {
+        return new Scoreboard().addObjective(OBJECTIVE_ID, ObjectiveCriteria.DUMMY, title,
+                ObjectiveCriteria.RenderType.INTEGER);
     }
 
     @SubscribeEvent

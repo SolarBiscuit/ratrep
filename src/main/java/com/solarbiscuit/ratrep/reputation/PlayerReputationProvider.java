@@ -12,14 +12,25 @@ import org.jetbrains.annotations.Nullable;
 public class PlayerReputationProvider implements ICapabilityProvider, INBTSerializable<CompoundTag> {
     private final PlayerReputation reputation;
     private final LazyOptional<PlayerReputation> optional;
+    private final boolean legacyReadOnly;
 
     public PlayerReputationProvider() {
         this(new PlayerReputation());
     }
 
     public PlayerReputationProvider(PlayerReputation reputation) {
+        this(reputation, false);
+    }
+
+    /**
+     * @param legacyReadOnly when true this provider only migrates data saved under an old capability
+     *                       id: it loads that data if nothing newer was loaded, and saves nothing, so
+     *                       standings are not written twice per player.
+     */
+    public PlayerReputationProvider(PlayerReputation reputation, boolean legacyReadOnly) {
         this.reputation = reputation;
         this.optional = LazyOptional.of(() -> this.reputation);
+        this.legacyReadOnly = legacyReadOnly;
     }
 
     public PlayerReputation reputation() {
@@ -37,11 +48,17 @@ public class PlayerReputationProvider implements ICapabilityProvider, INBTSerial
 
     @Override
     public CompoundTag serializeNBT() {
-        return this.reputation.save();
+        return this.legacyReadOnly ? new CompoundTag() : this.reputation.save();
     }
 
     @Override
     public void deserializeNBT(CompoundTag nbt) {
+        if (this.legacyReadOnly) {
+            if (nbt != null && !nbt.isEmpty() && this.reputation.isEmpty()) {
+                this.reputation.load(nbt);
+            }
+            return;
+        }
         this.reputation.load(nbt);
     }
 }

@@ -14,9 +14,8 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -56,26 +55,32 @@ public record SyncFactionsPacket(
             factions.put(faction.id(), faction);
         }
         int entityCount = buf.readVarInt();
-        Map<ResourceLocation, ResourceLocation> entities = new HashMap<>();
+        // Ordered collections: tag order is the match order and must survive the round trip.
+        Map<ResourceLocation, ResourceLocation> entities = new LinkedHashMap<>();
         for (int i = 0; i < entityCount; i++) {
             entities.put(buf.readResourceLocation(), buf.readResourceLocation());
         }
         int tagCount = buf.readVarInt();
-        Map<ResourceLocation, ResourceLocation> tags = new HashMap<>();
+        Map<ResourceLocation, ResourceLocation> tags = new LinkedHashMap<>();
         for (int i = 0; i < tagCount; i++) {
             tags.put(buf.readResourceLocation(), buf.readResourceLocation());
         }
-        Set<ResourceLocation> removed = buf.readCollection(HashSet::new, FriendlyByteBuf::readResourceLocation);
+        Set<ResourceLocation> removed = buf.readCollection(LinkedHashSet::new, FriendlyByteBuf::readResourceLocation);
         return new SyncFactionsPacket(factions, entities, tags, removed);
     }
 
     public static void handle(SyncFactionsPacket packet, Supplier<NetworkEvent.Context> ctx) {
+        // Singleplayer / LAN host: the integrated server in this JVM already owns these tables.
+        // Applying here would rewrite the server's state from the render thread.
+        if (ctx.get().getNetworkManager().isMemoryConnection()) {
+            return;
+        }
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientReputationHandlers.handleSyncFactions(packet));
     }
 
     public static void apply(SyncFactionsPacket packet) {
         FactionRegistry.replace(packet.factions);
-        Map<TagKey<EntityType<?>>, ResourceLocation> tags = new HashMap<>();
+        Map<TagKey<EntityType<?>>, ResourceLocation> tags = new LinkedHashMap<>();
         packet.tagFactions.forEach((id, faction) -> tags.put(TagKey.create(Registries.ENTITY_TYPE, id), faction));
         FactionLookup.replace(packet.entityFactions, tags, packet.removedEntities);
     }

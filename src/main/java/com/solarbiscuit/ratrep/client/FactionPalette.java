@@ -3,8 +3,19 @@ package com.solarbiscuit.ratrep.client;
 import com.solarbiscuit.ratrep.config.RatRepClientConfig;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Optional;
+
 public final class FactionPalette {
     public record Colors(int pale, int deep, int negativePale, int negativeDeep, int border) {}
+
+    // Render-thread caches; the results are pure functions of their keys. Cleared on theme reload.
+    private static final Map<FactionTheme, Colors> FROM_THEME = new IdentityHashMap<>();
+    private static final Map<RatRepClientConfig.ColorVision, Map<String, Optional<Colors>>> NAMED =
+            new EnumMap<>(RatRepClientConfig.ColorVision.class);
 
     private FactionPalette() {}
 
@@ -16,8 +27,19 @@ public final class FactionPalette {
         if (vision == RatRepClientConfig.ColorVision.DEFAULT || factionId == null) {
             return fromTheme(theme);
         }
-        Colors named = named(factionId.getPath(), vision);
+        Colors named = namedCached(factionId.getPath(), vision);
         return named != null ? named : fromTheme(theme);
+    }
+
+    static void clearCaches() {
+        FROM_THEME.clear();
+        NAMED.clear();
+    }
+
+    private static Colors namedCached(String path, RatRepClientConfig.ColorVision vision) {
+        return NAMED.computeIfAbsent(vision, v -> new HashMap<>())
+                .computeIfAbsent(path, p -> Optional.ofNullable(named(p, vision)))
+                .orElse(null);
     }
 
     public static int deep(ResourceLocation factionId, FactionTheme theme) {
@@ -32,7 +54,7 @@ public final class FactionPalette {
         int base = theme.name();
         RatRepClientConfig.ColorVision vision = RatRepClientConfig.colorVision();
         if (vision != RatRepClientConfig.ColorVision.DEFAULT && factionId != null) {
-            Colors named = named(factionId.getPath(), vision);
+            Colors named = namedCached(factionId.getPath(), vision);
             if (named != null) {
                 base = named.deep();
             }
@@ -41,7 +63,8 @@ public final class FactionPalette {
     }
 
     private static Colors fromTheme(FactionTheme theme) {
-        return new Colors(theme.pale(), theme.deep(), theme.negativePale(), theme.negativeDeep(), theme.border());
+        return FROM_THEME.computeIfAbsent(theme, t ->
+                new Colors(t.pale(), t.deep(), t.negativePale(), t.negativeDeep(), t.border()));
     }
 
     private static Colors named(String path, RatRepClientConfig.ColorVision vision) {
