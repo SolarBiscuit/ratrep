@@ -2,6 +2,12 @@
 
 One commit message per built version, newest first, ready to paste. Nothing here is committed automatically.
 
+## 2026-12-29
+
+```
+1.1.2: MIT in the mod metadata, as in LICENSE
+```
+
 ## 2026-12-22
 
 ```

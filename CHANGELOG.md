@@ -1,6 +1,11 @@
 RatRep Patch Notes
 ==================
 
+1.1.2
+-----
+- The mod list now shows the license the project has had all along: MIT (it said All Rights Reserved).
+- No gameplay changes.
+
 1.1.1
 -----
 Performance, determinism, threading and GUI audit. Network protocol is unchanged (3):
